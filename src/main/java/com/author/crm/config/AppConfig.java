@@ -1,20 +1,26 @@
 package com.author.crm.config;
 
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.Training;
-import com.author.crm.storage.Storage;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.hibernate.SessionFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.orm.jpa.hibernate.HibernateTransactionManager;
+import org.springframework.orm.jpa.hibernate.LocalSessionFactoryBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
 
-import java.util.Map;
+import javax.sql.DataSource;
+import java.util.Properties;
 
 @Configuration
 @ComponentScan(basePackages = "com.author.crm")
 @PropertySource("classpath:application.properties")
+@EnableTransactionManagement
 public class AppConfig {
 
     @Bean
@@ -23,22 +29,45 @@ public class AppConfig {
     }
 
     @Bean
-    public Storage storage() {
-        return new Storage();
+    public DataSource dataSource(
+            @Value("${db.driver:org.h2.Driver}") String driver,
+            @Value("${db.url:jdbc:h2:mem:gym_crm;DB_CLOSE_DELAY=-1;MODE=PostgreSQL}") String url,
+            @Value("${db.user:sa}") String user,
+            @Value("${db.password:}") String password) {
+        HikariConfig config = new HikariConfig();
+        config.setDriverClassName(driver);
+        config.setJdbcUrl(url);
+        config.setUsername(user);
+        config.setPassword(password);
+        config.setMaximumPoolSize(10);
+
+        return new HikariDataSource(config);
     }
 
-    @Bean("trainerStorage")
-    public Map<Long, Trainer> trainerStorage(Storage storage) {
-        return storage.get(Storage.TRAINER_NAMESPACE);
+    @Bean
+    public LocalSessionFactoryBean sessionFactory(
+            DataSource dataSource,
+            @Value("${hibernate.dialect:org.hibernate.dialect.H2Dialect}") String dialect,
+            @Value("${hibernate.show_sql:false}") String showSql,
+            @Value("${hibernate.format_sql:true}") String formatSql,
+            @Value("${hibernate.hbm2ddl.auto:create-drop}") String hbm2ddl) {
+        LocalSessionFactoryBean sessionFactory = new LocalSessionFactoryBean();
+        sessionFactory.setDataSource(dataSource);
+        sessionFactory.setPackagesToScan("com.author.crm.model");
+
+        Properties hibernateProperties = new Properties();
+        hibernateProperties.put("hibernate.dialect", dialect);
+        hibernateProperties.put("hibernate.show_sql", showSql);
+        hibernateProperties.put("hibernate.format_sql", formatSql);
+        hibernateProperties.put("hibernate.hbm2ddl.auto", hbm2ddl);
+
+        sessionFactory.setHibernateProperties(hibernateProperties);
+
+        return sessionFactory;
     }
 
-    @Bean("traineeStorage")
-    public Map<Long, Trainee> traineeStorage(Storage storage) {
-        return storage.get(Storage.TRAINEE_NAMESPACE);
-    }
-
-    @Bean("trainingStorage")
-    public Map<Long, Training> trainingStorage(Storage storage) {
-        return storage.get(Storage.TRAINING_NAMESPACE);
+    @Bean
+    public PlatformTransactionManager transactionManager(SessionFactory sessionFactory) {
+        return new HibernateTransactionManager(sessionFactory);
     }
 }

@@ -1,14 +1,41 @@
 package com.author.crm.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.util.Objects;
+
+@Entity
+@Table(name = "users")
 public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "first_name", nullable = false)
     private String firstName;
+
+    @Column(name = "last_name", nullable = false)
     private String lastName;
+
+    @Column(name = "username", nullable = false, unique = true)
     private String username;
+
+    @Column(name = "password", nullable = false)
     private String password;
-    private boolean active = true;
+
+    @Column(name = "is_active", nullable = false)
+    private Boolean active = true;
 
     public User() {
+    }
+
+    public User(String firstName, String lastName, String username, String password, boolean active) {
+        this(null, firstName, lastName, username, password, active);
     }
 
     public User(Long id, String firstName, String lastName, String username, String password, boolean active) {
@@ -61,10 +88,33 @@ public class User {
     }
 
     public boolean isActive() {
-        return active;
+        return active != null && active;
     }
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof User user)) return false;
+        return Objects.equals(id, user.id) && Objects.equals(username, user.username);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, username);
+    }
+
+    @Override
+    public String toString() {
+        return "User{" +
+                "id=" + id +
+                ", firstName='" + firstName + '\'' +
+                ", lastName='" + lastName + '\'' +
+                ", username='" + username + '\'' +
+                ", active=" + active +
+                '}';
     }
 }

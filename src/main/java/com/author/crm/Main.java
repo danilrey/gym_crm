@@ -21,13 +21,12 @@ public class Main {
 
             LOG.info("Gym CRM started");
             runDemo(facade);
-            printStartupSummary(facade);
         }
     }
 
     private static void runDemo(Facade facade) {
         Trainer trainer = facade.createTrainer(
-                new Trainer(null, "Ann", "Lourine", null, null, true, new TrainingType("Functional Training"))
+                new Trainer(null, "Ann", "Lourine", null, null, true, new TrainingType("Fitness"))
         );
         Trainee firstTrainee = facade.createTrainee(
                 new Trainee(null, "Mike", "Smith", null, null, true,
@@ -39,64 +38,24 @@ public class Main {
         );
 
         firstTrainee.setAddress("Updated Main Street");
-        facade.updateTrainee(firstTrainee);
+        facade.updateTrainee(firstTrainee.getUsername(), firstTrainee.getPassword(), firstTrainee);
 
-        Training training = facade.createTraining(
+        Training training = facade.addTraining(
+                trainer.getUsername(), trainer.getPassword(),
                 new Training(null, firstTrainee.getId(), trainer.getId(),
-                        "Functional Training Session", new TrainingType("FUNCTIONAL"),
+                        "Fitness Session", new TrainingType("Fitness"),
                         LocalDate.now(), 60)
         );
 
         LOG.info(
                 "Created trainer {}, trainee {}, and training {}.",
                 trainer.getUsername(),
-                facade.selectTraineeProfile(firstTrainee.getId()).getUsername(),
-                facade.selectTrainingProfile(training.getId()).getName()
+                firstTrainee.getUsername(),
+                training.getName()
         );
 
-        facade.deleteTrainee(temporaryTrainee.getId());
+        facade.deleteTrainee(temporaryTrainee.getUsername(), temporaryTrainee.getPassword());
         LOG.info("Deleted temporary trainee with id {}.", temporaryTrainee.getId());
     }
 
-    private static void printStartupSummary(Facade facade) {
-        LOG.info("Trainees:");
-        for (Trainee trainee : facade.trainees().selectAll()) {
-            LOG.info(
-                    "   #{} {} {}, username={}, active={}, address={}",
-                    trainee.getId(),
-                    trainee.getFirstName(),
-                    trainee.getLastName(),
-                    trainee.getUsername(),
-                    trainee.isActive(),
-                    trainee.getAddress()
-            );
-        }
-
-        LOG.info("Trainers:");
-        for (Trainer trainer : facade.trainers().selectAll()) {
-            LOG.info(
-                    "   #{} {} {}, username={}, active={}, specialization={}",
-                    trainer.getId(),
-                    trainer.getFirstName(),
-                    trainer.getLastName(),
-                    trainer.getUsername(),
-                    trainer.isActive(),
-                    trainer.getSpecialization()
-            );
-        }
-
-        LOG.info("Trainings:");
-        for (Training training : facade.trainings().selectAll()) {
-            LOG.info(
-                    "   #{} {}, type={}, date={}, duration={} minutes, traineeId={}, trainerId={}",
-                    training.getId(),
-                    training.getName(),
-                    training.getType(),
-                    training.getDate(),
-                    training.getDuration(),
-                    training.getTraineeId(),
-                    training.getTrainerId()
-            );
-        }
-    }
 }

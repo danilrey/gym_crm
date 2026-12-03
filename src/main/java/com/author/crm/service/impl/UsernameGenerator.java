@@ -1,0 +1,24 @@
+package com.author.crm.service.impl;
+
+import com.author.crm.dao.UserDao;
+import com.author.crm.util.CredentialGenerator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.function.Function;
+
+@Component
+public class UsernameGenerator {
+    private final UserDao userDao;
+
+    @Autowired
+    public UsernameGenerator(UserDao userDao) {
+        this.userDao = userDao;
+    }
+
+    public synchronized <T> T createWithUniqueUsername(String firstName, String lastName, Function<String, T> creator) {
+        String username = CredentialGenerator.username(firstName, lastName, userDao::existsByUsername);
+
+        return creator.apply(username);
+    }
+}
