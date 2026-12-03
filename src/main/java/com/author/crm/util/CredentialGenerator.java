@@ -1,4 +1,4 @@
-package com.author.crm.service;
+package com.author.crm.util;
 
 import java.security.SecureRandom;
 import java.util.function.Predicate;
