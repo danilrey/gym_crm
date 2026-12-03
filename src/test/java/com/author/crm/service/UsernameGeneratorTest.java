@@ -1,59 +1,52 @@
 package com.author.crm.service;
 
-import com.author.crm.dao.TraineeDao;
-import com.author.crm.dao.TrainerDao;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.TrainingType;
+import com.author.crm.dao.UserDao;
+import com.author.crm.service.impl.UsernameGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class UsernameGeneratorTest {
+    private static final String AVAILABLE_FIRST_NAME = "Alex";
+    private static final String AVAILABLE_LAST_NAME = "Jones";
+    private static final String AVAILABLE_USERNAME = "Alex.Jones";
+    private static final String COLLIDING_FIRST_NAME = "Sam";
+    private static final String COLLIDING_LAST_NAME = "Lee";
+    private static final String EXPECTED_SUFFIXED_USERNAME = "Sam.Lee2";
+
     @Mock
-    private TraineeDao traineeDao;
-    @Mock
-    private TrainerDao trainerDao;
+    private UserDao userDao;
     private UsernameGenerator generator;
 
     @BeforeEach
     void setUp() {
-        when(traineeDao.findAll()).thenReturn(List.of());
-        when(trainerDao.findAll()).thenReturn(List.of());
-
-        generator = new UsernameGenerator(traineeDao, trainerDao);
+        generator = new UsernameGenerator(userDao);
     }
 
     @Test
     void createsWithAvailableUsername() {
-        String username = generator.createWithUniqueUsername("Alex", "Jones", value -> value);
+        String username = generator.createWithUniqueUsername(AVAILABLE_FIRST_NAME, AVAILABLE_LAST_NAME, value -> value);
 
-        assertEquals("Alex.Jones", username);
+        assertEquals(AVAILABLE_USERNAME, username);
     }
 
     @Test
-    void skipsNamesAlreadyUsedByTraineesOrTrainersIgnoringCase() {
-        when(traineeDao.findAll()).thenReturn(List.of(trainee("sam.lee")));
-        when(trainerDao.findAll()).thenReturn(List.of(trainer("Sam.Lee1")));
+    void appendsSuffixUntilUsernameIsAvailable() {
+        when(userDao.existsByUsername("Sam.Lee")).thenReturn(true);
+        when(userDao.existsByUsername("Sam.Lee1")).thenReturn(true);
 
-        String username = generator.createWithUniqueUsername("Sam", "Lee", value -> value);
+        String username = generator.createWithUniqueUsername(COLLIDING_FIRST_NAME, COLLIDING_LAST_NAME, value -> value);
 
-        assertEquals("Sam.Lee2", username);
-    }
-
-    private Trainee trainee(String username) {
-        return new Trainee(null, "Sam", "Lee", username, null, true, null, null);
-    }
-
-    private Trainer trainer(String username) {
-        return new Trainer(null, "Sam", "Lee", username, null, true, new TrainingType("Fitness"));
+        assertEquals(EXPECTED_SUFFIXED_USERNAME, username);
+        verify(userDao).existsByUsername("Sam.Lee");
+        verify(userDao).existsByUsername("Sam.Lee1");
+        verify(userDao).existsByUsername(EXPECTED_SUFFIXED_USERNAME);
     }
 }

@@ -2,85 +2,134 @@ package com.author.crm.dao;
 
 import com.author.crm.dao.impl.TrainerDaoImpl;
 import com.author.crm.model.Trainer;
-import com.author.crm.model.TrainingType;
-import org.junit.jupiter.api.BeforeEach;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.query.Query;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.spy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class TrainerDaoTest {
+    private static final String USERNAME_PARAMETER = "username";
+    private static final String USERNAME = "Test.User";
+    private static final String TRAINEE_USERNAME_PARAMETER = "traineeUsername";
+    private static final long TRAINER_ID = 1L;
+    private static final long MISSING_TRAINER_ID = 2L;
+
+    @Mock
+    private SessionFactory sessionFactory;
+    @Mock
+    private Session session;
+    @Mock
+    private Query<Trainer> query;
+
+    @InjectMocks
     private TrainerDaoImpl dao;
-    private Map<Long, Trainer> storage;
 
-    @BeforeEach
-    void setUp() {
-        dao = new TrainerDaoImpl();
-        storage = spy(new HashMap<>());
+    @Test
+    void persistsNewTrainer() {
+        Trainer entity = new Trainer();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
 
-        dao.setStorage(storage);
+        Trainer created = dao.create(entity);
+
+        assertSame(entity, created);
+        verify(session).persist(entity);
     }
 
     @Test
-    void createsTrainerWithGeneratedIdAndFindsIt() {
-        Trainer trainer = trainer(null, "John");
+    void findsTrainerById() {
+        Trainer entity = new Trainer();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.find(Trainer.class, TRAINER_ID)).thenReturn(entity);
 
-        assertSame(trainer, dao.create(trainer));
-        assertEquals(1L, trainer.getId());
-        assertSame(trainer, dao.findById(1L).orElseThrow());
-        assertEquals(List.of(trainer), dao.findAll());
+        Optional<Trainer> result = dao.findById(TRAINER_ID);
+        Optional<Trainer> missing = dao.findById(MISSING_TRAINER_ID);
+        Optional<Trainer> noInput = dao.findById(null);
+
+        assertSame(entity, result.orElseThrow());
+        assertTrue(missing.isEmpty());
+        assertTrue(noInput.isEmpty());
     }
 
     @Test
-    void continuesIdsAfterExistingStorageEntries() {
-        storage = spy(new HashMap<>());
-        storage.put(4L, trainer(4L, "Existing"));
-        dao.setStorage(storage);
+    void findByUsernameBindsParameter() {
+        Trainer entity = new Trainer();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(Trainer.class))).thenReturn(query);
+        when(query.setParameter(USERNAME_PARAMETER, USERNAME)).thenReturn(query);
+        when(query.uniqueResultOptional()).thenReturn(Optional.of(entity), Optional.empty());
 
-        Trainer created = dao.create(trainer(null, "New"));
+        Optional<Trainer> result = dao.findByUsername(USERNAME);
+        Optional<Trainer> missing = dao.findByUsername(USERNAME);
+        Optional<Trainer> noInput = dao.findByUsername(null);
 
-        assertEquals(5L, created.getId());
+        assertSame(entity, result.orElseThrow());
+        assertTrue(missing.isEmpty());
+        assertTrue(noInput.isEmpty());
     }
 
     @Test
-    void updatesExistingTrainer() {
-        dao.create(trainer(2L, "Original"));
-        Trainer replacement = trainer(2L, "Updated");
+    void mergesExistingTrainer() {
+        Trainer entity = new Trainer();
+        entity.setId(TRAINER_ID);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.find(Trainer.class, TRAINER_ID)).thenReturn(new Trainer());
 
-        assertTrue(dao.update(replacement));
-        assertSame(replacement, dao.findById(2L).orElseThrow());
+        boolean updated = dao.update(entity);
+
+        assertTrue(updated);
+        verify(session).merge(entity);
     }
 
     @Test
-    void rejectsUpdateForMissingTrainer() {
-        assertFalse(dao.update(trainer(null, "Missing")));
+    void skipsUpdateWithoutIdentifierOrExistingProfile() {
+        Trainer missing = new Trainer();
+        missing.setId(MISSING_TRAINER_ID);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+
+        boolean nullUpdated = dao.update(null);
+        boolean unidentifiedUpdated = dao.update(new Trainer());
+        boolean missingUpdated = dao.update(missing);
+
+        assertFalse(nullUpdated);
+        assertFalse(unidentifiedUpdated);
+        assertFalse(missingUpdated);
+        verify(session, never()).merge(any());
     }
 
     @Test
-    void findAllReturnsCopyOfStorageValues() {
-        Trainer trainer = dao.create(trainer(null, "John"));
+    void returnsQueryResults() {
+        Trainer entity = new Trainer();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(Trainer.class))).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of(entity));
 
-        List<Trainer> result = dao.findAll();
-        result.clear();
+        List<Trainer> results = dao.findAll();
 
-        assertSame(trainer, dao.findById(trainer.getId()).orElseThrow());
+        assertEquals(List.of(entity), results);
     }
 
     @Test
-    void returnsEmptyResultsBeforeStorageIsInitialized() {
-        TrainerDaoImpl uninitializedDao = new TrainerDaoImpl();
+    void bindsTraineeUsernameForUnassignedTrainers() {
+        Trainer trainer = new Trainer();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(Trainer.class))).thenReturn(query);
+        when(query.setParameter(TRAINEE_USERNAME_PARAMETER, USERNAME)).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of(trainer));
 
-        assertThrows(IllegalStateException.class, () -> uninitializedDao.findById(1L));
-        assertThrows(IllegalStateException.class, uninitializedDao::findAll);
-        assertThrows(IllegalStateException.class, () -> uninitializedDao.create(trainer(null, "John")));
-        assertThrows(IllegalStateException.class, () -> uninitializedDao.update(trainer(1L, "John")));
-    }
+        List<Trainer> results = dao.findUnassignedTrainersByTraineeUsername(USERNAME);
 
-    private Trainer trainer(Long id, String firstName) {
-        return new Trainer(id, firstName, "Doe", firstName + ".Doe", "password", true, new TrainingType("Yoga"));
+        assertEquals(List.of(trainer), results);
     }
 }
