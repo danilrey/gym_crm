@@ -5,6 +5,8 @@ import com.author.crm.exception.ValidationException;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
 import com.author.crm.model.Training;
+import com.author.crm.model.TrainingType;
+import com.author.crm.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -12,7 +14,6 @@ import java.util.Objects;
 
 public final class ValidationUtils {
     private static final Logger LOG = LoggerFactory.getLogger(ValidationUtils.class);
-
     private static final String TRAINER_PROFILE_REQUIRED = "Trainer profile cannot be null";
     private static final String TRAINER_FIRST_NAME_REQUIRED = "Trainer first name is required";
     private static final String TRAINER_LAST_NAME_REQUIRED = "Trainer last name is required";
@@ -35,6 +36,7 @@ public final class ValidationUtils {
     private static final String STATUS_ALREADY_SET_LOG_TEMPLATE = "{} {} is already in state {}";
     private static final String ACTIVE_STATE = "active";
     private static final String INACTIVE_STATE = "inactive";
+    private static final int MINIMUM_TRAINING_DURATION = 0;
 
     private ValidationUtils() {
     }
@@ -43,21 +45,27 @@ public final class ValidationUtils {
         if (trainer == null) {
             throw new ValidationException(TRAINER_PROFILE_REQUIRED);
         }
-        if (isBlank(trainer.getFirstName())) {
+        User trainerUser = trainer.getUser();
+        TrainingType specialization = trainer.getSpecialization();
+
+        if (isBlank(trainerUser.getFirstName())) {
             throw new ValidationException(TRAINER_FIRST_NAME_REQUIRED);
         }
-        if (isBlank(trainer.getLastName())) {
+
+        if (isBlank(trainerUser.getLastName())) {
             throw new ValidationException(TRAINER_LAST_NAME_REQUIRED);
         }
-        if (trainer.getSpecialization() == null ||
-                (trainer.getSpecialization().getId() == null && isBlank(trainer.getSpecialization().getTrainingTypeName()))) {
+
+        if (specialization == null ||
+                (specialization.getId() == null && isBlank(specialization.getTrainingTypeName()))) {
             throw new ValidationException(TRAINER_SPECIALIZATION_REQUIRED);
         }
     }
 
     public static void validateTrainerForUpdate(Trainer trainer) {
         validateTrainerForCreate(trainer);
-        if (trainer.getId() == null && isBlank(trainer.getUsername())) {
+
+        if (trainer.getId() == null && isBlank(trainer.getUser().getUsername())) {
             throw new ValidationException(TRAINER_ID_OR_USERNAME_REQUIRED);
         }
     }
@@ -66,17 +74,21 @@ public final class ValidationUtils {
         if (trainee == null) {
             throw new ValidationException(TRAINEE_PROFILE_REQUIRED);
         }
-        if (isBlank(trainee.getFirstName())) {
+        User traineeUser = trainee.getUser();
+
+        if (isBlank(traineeUser.getFirstName())) {
             throw new ValidationException(TRAINEE_FIRST_NAME_REQUIRED);
         }
-        if (isBlank(trainee.getLastName())) {
+
+        if (isBlank(traineeUser.getLastName())) {
             throw new ValidationException(TRAINEE_LAST_NAME_REQUIRED);
         }
     }
 
     public static void validateTraineeForUpdate(Trainee trainee) {
         validateTraineeForCreate(trainee);
-        if (trainee.getId() == null && isBlank(trainee.getUsername())) {
+
+        if (trainee.getId() == null && isBlank(trainee.getUser().getUsername())) {
             throw new ValidationException(TRAINEE_ID_OR_USERNAME_REQUIRED);
         }
     }
@@ -85,18 +97,23 @@ public final class ValidationUtils {
         if (training == null) {
             throw new ValidationException(TRAINING_REQUIRED);
         }
+
         if (isBlank(training.getName())) {
             throw new ValidationException(TRAINING_NAME_REQUIRED);
         }
+
         if (training.getDate() == null) {
             throw new ValidationException(TRAINING_DATE_REQUIRED);
         }
-        if (training.getDuration() <= 0) {
+
+        if (training.getDuration() <= MINIMUM_TRAINING_DURATION) {
             throw new ValidationException(TRAINING_DURATION_MUST_BE_POSITIVE);
         }
+
         if (training.getTrainee() == null && training.getTraineeId() == null) {
             throw new ValidationException(TRAINEE_REQUIRED_FOR_TRAINING);
         }
+
         if (training.getTrainer() == null && training.getTrainerId() == null) {
             throw new ValidationException(TRAINER_REQUIRED_FOR_TRAINING);
         }

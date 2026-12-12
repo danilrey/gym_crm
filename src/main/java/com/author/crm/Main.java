@@ -2,6 +2,7 @@ package com.author.crm;
 
 import com.author.crm.config.AppConfig;
 import com.author.crm.facade.Facade;
+import com.author.crm.model.Credentials;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
 import com.author.crm.model.Training;
@@ -13,6 +14,20 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import java.time.LocalDate;
 
 public class Main {
+    private static final String DEMO_TRAINER_FIRST_NAME = "Ann";
+    private static final String DEMO_TRAINER_LAST_NAME = "Lourine";
+    private static final String DEMO_TRAINEE_FIRST_NAME = "Mike";
+    private static final String DEMO_TEMPORARY_TRAINEE_FIRST_NAME = "John";
+    private static final String DEMO_LAST_NAME = "Smith";
+    private static final String DEMO_TEMPORARY_TRAINEE_LAST_NAME = "Stinger";
+    private static final String DEMO_TRAINING_TYPE = "Fitness";
+    private static final String DEMO_TRAINING_NAME = "Fitness Session";
+    private static final String DEMO_TRAINEE_ADDRESS = "Main Street";
+    private static final String DEMO_TEMPORARY_TRAINEE_ADDRESS = "Second Street";
+    private static final String DEMO_UPDATED_TRAINEE_ADDRESS = "Updated Main Street";
+    private static final LocalDate DEMO_TRAINEE_BIRTH_DATE = LocalDate.of(1998, 6, 15);
+    private static final LocalDate DEMO_TEMPORARY_TRAINEE_BIRTH_DATE = LocalDate.of(2000, 3, 10);
+    private static final int DEMO_TRAINING_DURATION_MINUTES = 60;
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args) {
@@ -26,35 +41,36 @@ public class Main {
 
     private static void runDemo(Facade facade) {
         Trainer trainer = facade.createTrainer(
-                new Trainer(null, "Ann", "Lourine", null, null, true, new TrainingType("Fitness"))
+                new Trainer(null, DEMO_TRAINER_FIRST_NAME, DEMO_TRAINER_LAST_NAME, null, null, true,
+                        new TrainingType(DEMO_TRAINING_TYPE))
         );
         Trainee firstTrainee = facade.createTrainee(
-                new Trainee(null, "Mike", "Smith", null, null, true,
-                        LocalDate.of(1998, 6, 15), "Main Street")
+                new Trainee(null, DEMO_TRAINEE_FIRST_NAME, DEMO_LAST_NAME, null, null, true,
+                        DEMO_TRAINEE_BIRTH_DATE, DEMO_TRAINEE_ADDRESS)
         );
         Trainee temporaryTrainee = facade.createTrainee(
-                new Trainee(null, "John", "Stinger", null, null, true,
-                        LocalDate.of(2000, 3, 10), "Second Street")
+                new Trainee(null, DEMO_TEMPORARY_TRAINEE_FIRST_NAME, DEMO_TEMPORARY_TRAINEE_LAST_NAME, null, null, true,
+                        DEMO_TEMPORARY_TRAINEE_BIRTH_DATE, DEMO_TEMPORARY_TRAINEE_ADDRESS)
         );
 
-        firstTrainee.setAddress("Updated Main Street");
-        facade.updateTrainee(firstTrainee.getUsername(), firstTrainee.getPassword(), firstTrainee);
+        firstTrainee.setAddress(DEMO_UPDATED_TRAINEE_ADDRESS);
+        facade.updateTrainee(new Credentials(firstTrainee.getUser().getUsername(), firstTrainee.getUser().getPassword()), firstTrainee);
 
         Training training = facade.addTraining(
-                trainer.getUsername(), trainer.getPassword(),
+                new Credentials(trainer.getUser().getUsername(), trainer.getUser().getPassword()),
                 new Training(null, firstTrainee.getId(), trainer.getId(),
-                        "Fitness Session", new TrainingType("Fitness"),
-                        LocalDate.now(), 60)
+                        DEMO_TRAINING_NAME, new TrainingType(DEMO_TRAINING_TYPE),
+                        LocalDate.now(), DEMO_TRAINING_DURATION_MINUTES)
         );
 
         LOG.info(
                 "Created trainer {}, trainee {}, and training {}.",
-                trainer.getUsername(),
-                firstTrainee.getUsername(),
+                trainer.getUser().getUsername(),
+                firstTrainee.getUser().getUsername(),
                 training.getName()
         );
 
-        facade.deleteTrainee(temporaryTrainee.getUsername(), temporaryTrainee.getPassword());
+        facade.deleteTrainee(new Credentials(temporaryTrainee.getUser().getUsername(), temporaryTrainee.getUser().getPassword()));
         LOG.info("Deleted temporary trainee with id {}.", temporaryTrainee.getId());
     }
 

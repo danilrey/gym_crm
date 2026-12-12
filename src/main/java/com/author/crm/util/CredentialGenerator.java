@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 
 public final class CredentialGenerator {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String EMPTY_STRING = "";
     private static final String CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final String DOT = ".";
     private static final String USERNAME_TEMPLATE = "%s%s%s";
@@ -16,8 +17,8 @@ public final class CredentialGenerator {
     }
 
     public static String username(String first, String last, Predicate<String> exists) {
-        String safeFirst = (first == null) ? "" : first.trim();
-        String safeLast = (last == null) ? "" : last.trim();
+        String safeFirst = (first == null) ? EMPTY_STRING : first.trim();
+        String safeLast = (last == null) ? EMPTY_STRING : last.trim();
         String base = USERNAME_TEMPLATE.formatted(safeFirst, DOT, safeLast);
         String value = base;
         int suffix = FIRST_USERNAME_SUFFIX;
