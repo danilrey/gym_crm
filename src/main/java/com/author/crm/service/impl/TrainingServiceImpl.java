@@ -1,9 +1,11 @@
 package com.author.crm.service.impl;
 
 import com.author.crm.dao.TrainingDao;
+import com.author.crm.exception.AuthenticationException;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
 import com.author.crm.model.Training;
+import com.author.crm.model.TrainingType;
 import com.author.crm.service.TraineeService;
 import com.author.crm.service.TrainerService;
 import com.author.crm.service.TrainingService;
@@ -22,6 +24,7 @@ import java.util.List;
 public class TrainingServiceImpl implements TrainingService {
     private static final Logger LOG = LoggerFactory.getLogger(TrainingServiceImpl.class);
     private static final String TRAINING_NOT_FOUND_TEMPLATE = "Training not found: %d";
+    private static final String TRAINING_TRAINER_MISMATCH_MESSAGE = "Training must belong to the authenticated trainer";
 
     private final TrainingDao dao;
     private final TraineeService traineeService;
@@ -39,49 +42,60 @@ public class TrainingServiceImpl implements TrainingService {
     }
 
     @Override
-    public Training create(Training training) {
+    public Training createForTrainer(String username, Training training) {
         ValidationUtils.validateTraining(training);
-
-        Trainee trainee = traineeService.getExistingTrainee(training.getTrainee());
         Trainer trainer = trainerService.getExistingTrainer(training.getTrainer());
 
-        training.setTrainee(trainee);
-        training.setTrainer(trainer);
-        training.setType(training.getType() != null
-                ? trainingTypeService.getExistingTrainingType(training.getType())
-                : trainer.getSpecialization());
+        if (!username.equals(trainer.getUser().getUsername())) {
+            LOG.warn("Trainer {} attempted to create a training for trainer {}", username, trainer.getUser().getUsername());
 
-        traineeService.addTrainerIfMissing(trainee, trainer);
-        LOG.info("Creating training profile: {}", training.getName());
+            throw new AuthenticationException(TRAINING_TRAINER_MISMATCH_MESSAGE);
+        }
+        Trainee trainee = traineeService.getExistingTrainee(training.getTrainee());
 
-        return dao.create(training);
+        return create(training, trainee, trainer);
     }
 
     @Override
     public Training select(Long id) {
-        LOG.info("Selecting training profile: {}", id);
+        LOG.debug("Selecting training profile: {}", id);
 
         return dao.findById(id).orElseThrow(() -> new IllegalArgumentException(TRAINING_NOT_FOUND_TEMPLATE.formatted(id)));
     }
 
     @Override
     public List<Training> selectAll() {
-        LOG.info("Selecting all training profiles");
+        LOG.debug("Selecting all training profiles");
 
         return dao.findAll();
     }
 
     @Override
     public List<Training> getTraineeTrainings(String traineeUsername, LocalDate fromDate, LocalDate toDate, String trainerName, String trainingTypeName) {
-        LOG.info("Getting trainee trainings for: {}", traineeUsername);
+        LOG.debug("Getting trainee trainings for: {}", traineeUsername);
 
         return dao.findTraineeTrainings(traineeUsername, fromDate, toDate, trainerName, trainingTypeName);
     }
 
     @Override
     public List<Training> getTrainerTrainings(String trainerUsername, LocalDate fromDate, LocalDate toDate, String traineeName) {
-        LOG.info("Getting trainer trainings for: {}", trainerUsername);
+        LOG.debug("Getting trainer trainings for: {}", trainerUsername);
 
         return dao.findTrainerTrainings(trainerUsername, fromDate, toDate, traineeName);
+    }
+
+    private Training create(Training training, Trainee trainee, Trainer trainer) {
+        TrainingType type = training.getType();
+
+        training.setTrainee(trainee);
+        training.setTrainer(trainer);
+        training.setType(type != null
+                ? trainingTypeService.getExistingTrainingType(type)
+                : trainer.getSpecialization());
+
+        traineeService.addTrainerIfMissing(trainee, trainer);
+        LOG.info("Creating training profile: {}", training.getName());
+
+        return dao.create(training);
     }
 }

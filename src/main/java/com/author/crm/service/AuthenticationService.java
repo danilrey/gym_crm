@@ -1,15 +1,17 @@
 package com.author.crm.service;
 
+import com.author.crm.model.Credentials;
+
 public interface AuthenticationService {
-    boolean authenticate(String username, String password);
+    boolean authenticate(Credentials credentials);
 
-    boolean authenticateTrainee(String username, String password);
+    boolean authenticateTrainee(Credentials credentials);
 
-    boolean authenticateTrainer(String username, String password);
+    boolean authenticateTrainer(Credentials credentials);
 
-    void validateTraineeCredentials(String username, String password);
+    void validateTraineeCredentials(Credentials credentials);
 
-    void validateTrainerCredentials(String username, String password);
+    void validateTrainerCredentials(Credentials credentials);
 
-    void validateCredentials(String username, String password);
+    void validateCredentials(Credentials credentials);
 }

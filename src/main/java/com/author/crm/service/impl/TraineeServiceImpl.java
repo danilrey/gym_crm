@@ -4,6 +4,7 @@ import com.author.crm.dao.TraineeDao;
 import com.author.crm.dao.TrainerDao;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
+import com.author.crm.model.User;
 import com.author.crm.service.TraineeService;
 import com.author.crm.util.CredentialGenerator;
 import com.author.crm.util.ValidationUtils;
@@ -12,13 +13,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+
 @Service
 @Transactional
 public class TraineeServiceImpl implements TraineeService {
     private static final Logger LOG = LoggerFactory.getLogger(TraineeServiceImpl.class);
     private static final String TRAINEE_NOT_FOUND_TEMPLATE = "Trainee not found: %s";
+    private static final String TRAINER_NOT_FOUND_TEMPLATE = "Trainer not found: %s";
+    private static final String PROFILE_TYPE = "trainee";
+    private static final String PROFILE_TYPE_DISPLAY_NAME = "Trainee";
 
     private final TraineeDao dao;
     private final TrainerDao trainerDao;
@@ -34,31 +40,33 @@ public class TraineeServiceImpl implements TraineeService {
     public Trainee create(Trainee trainee) {
         ValidationUtils.validateTraineeForCreate(trainee);
 
-        return usernameGenerator.createWithUniqueUsername(trainee.getFirstName(), trainee.getLastName(), username -> {
-            trainee.setUsername(username);
-            trainee.setPassword(CredentialGenerator.password());
-            LOG.info("Creating trainee profile: {}", username);
+        User traineeUser = trainee.getUser();
 
-            return dao.create(trainee);
-        });
+        return usernameGenerator.createWithUniqueUsername(
+                traineeUser.getFirstName(),
+                traineeUser.getLastName(),
+                username -> {
+                    traineeUser.setUsername(username);
+                    traineeUser.setPassword(CredentialGenerator.password());
+                    LOG.info("Creating trainee profile: {}", username);
+
+                    return dao.create(trainee);
+                }
+        );
     }
 
     @Override
     public Trainee update(Trainee trainee) {
         ValidationUtils.validateTraineeForUpdate(trainee);
-        LOG.info("Updating trainee profile: {}", trainee.getId() != null ? trainee.getId() : trainee.getUsername());
 
-        Trainee existing = getExistingTrainee(trainee);
+        return applyUpdate(getExistingTrainee(trainee), trainee);
+    }
 
-        existing.setFirstName(trainee.getFirstName());
-        existing.setLastName(trainee.getLastName());
-        existing.setDateOfBirth(trainee.getDateOfBirth());
-        existing.setAddress(trainee.getAddress());
-        existing.setActive(trainee.isActive());
+    @Override
+    public Trainee updateByUsername(String username, Trainee trainee) {
+        ValidationUtils.validateTraineeForCreate(trainee);
 
-        dao.update(existing);
-
-        return existing;
+        return applyUpdate(selectByUsername(username), trainee);
     }
 
     @Override
@@ -68,7 +76,7 @@ public class TraineeServiceImpl implements TraineeService {
         } else {
             LOG.warn("Cannot delete missing trainee profile: {}", id);
 
-            throw new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(String.valueOf(id)));
+            throw new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(id));
         }
     }
 
@@ -85,34 +93,40 @@ public class TraineeServiceImpl implements TraineeService {
 
     @Override
     public Trainee select(Long id) {
-        LOG.info("Selecting trainee profile: {}", id);
+        LOG.debug("Selecting trainee profile: {}", id);
 
-        return dao.findById(id).orElseThrow(() -> new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(id)));
+        return dao.findById(id).orElseThrow(
+                        () -> new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(id)));
     }
 
     @Override
     public Trainee selectByUsername(String username) {
-        LOG.info("Selecting trainee profile by username: {}", username);
+        LOG.debug("Selecting trainee profile by username: {}", username);
 
         return dao.findByUsername(username)
-                .orElseThrow(() -> new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(username)));
+                .orElseThrow(
+                        () -> new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(username)));
     }
 
     @Override
     public Trainee getExistingTrainee(Trainee reference) {
+        String username = reference != null && reference.getUser() != null
+                ? reference.getUser().getUsername()
+                : null;
         Trainee existing = null;
 
         if (reference != null && reference.getId() != null) {
             existing = dao.findById(reference.getId()).orElse(null);
         }
 
-        if (existing == null && reference != null && reference.getUsername() != null) {
-            existing = dao.findByUsername(reference.getUsername()).orElse(null);
+        if (existing == null && username != null) {
+            existing = dao.findByUsername(username).orElse(null);
         }
 
         if (existing == null) {
             String identifier = reference == null ? null
-                    : reference.getId() != null ? String.valueOf(reference.getId()) : reference.getUsername();
+                    : reference.getId() != null ? reference.getId().toString() : username;
+
             throw new IllegalArgumentException(TRAINEE_NOT_FOUND_TEMPLATE.formatted(identifier));
         }
 
@@ -121,16 +135,15 @@ public class TraineeServiceImpl implements TraineeService {
 
     @Override
     public void addTrainerIfMissing(Trainee trainee, Trainer trainer) {
-        if (!trainee.getTrainers().contains(trainer)) {
-            trainee.getTrainers().add(trainer);
+        if (trainee.getTrainers().add(trainer)) {
             dao.update(trainee);
-            LOG.info("Added trainer {} to trainee {}", trainer.getUsername(), trainee.getUsername());
+            LOG.info("Added trainer {} to trainee {}", trainer.getUser().getUsername(), trainee.getUser().getUsername());
         }
     }
 
     @Override
     public List<Trainee> selectAll() {
-        LOG.info("Selecting all trainee profiles");
+        LOG.debug("Selecting all trainee profiles");
 
         return dao.findAll();
     }
@@ -140,9 +153,9 @@ public class TraineeServiceImpl implements TraineeService {
         ValidationUtils.validatePassword(newPassword);
         Trainee trainee = selectByUsername(username);
 
-        ValidationUtils.validateOldPassword(username, "trainee", oldPassword, trainee.getPassword());
+        ValidationUtils.validateOldPassword(username, PROFILE_TYPE, oldPassword, trainee.getUser().getPassword());
 
-        trainee.setPassword(newPassword);
+        trainee.getUser().setPassword(newPassword);
         dao.update(trainee);
         LOG.info("Password successfully changed for trainee: {}", username);
 
@@ -153,8 +166,8 @@ public class TraineeServiceImpl implements TraineeService {
     public boolean activateDeactivate(String username, boolean active) {
         Trainee trainee = selectByUsername(username);
 
-        ValidationUtils.validateActiveStatusChange(username, "Trainee", trainee.isActive(), active);
-        trainee.setActive(active);
+        ValidationUtils.validateActiveStatusChange(username, PROFILE_TYPE_DISPLAY_NAME, trainee.getUser().isActive(), active);
+        trainee.getUser().setActive(active);
         dao.update(trainee);
         LOG.info("Updated active status for trainee {} to {}", username, active);
 
@@ -162,32 +175,40 @@ public class TraineeServiceImpl implements TraineeService {
     }
 
     @Override
-    public boolean matchCredentials(String username, String password) {
-        if (username == null || password == null) {
-            return false;
-        }
-
-        return dao.findByUsername(username)
-                .map(trainee -> password.equals(trainee.getPassword()))
-                .orElse(false);
-    }
-
-    @Override
     public List<Trainer> updateTraineeTrainersList(String traineeUsername, List<String> trainerUsernames) {
-        LOG.info("Updating trainers list for trainee: {}", traineeUsername);
         Trainee trainee = selectByUsername(traineeUsername);
-        List<Trainer> newTrainers = new ArrayList<>();
+        Set<Trainer> desiredTrainers = new LinkedHashSet<>();
 
-        if (trainerUsernames != null && trainerDao != null) {
+        if (trainerUsernames != null) {
             for (String username : trainerUsernames) {
-                trainerDao.findByUsername(username).ifPresent(newTrainers::add);
+                Trainer trainer = trainerDao.findByUsername(username)
+                        .orElseThrow(() -> {
+                            LOG.warn("Cannot assign missing trainer {} to trainee {}", username, traineeUsername);
+
+                            return new IllegalArgumentException(TRAINER_NOT_FOUND_TEMPLATE.formatted(username));
+                        });
+
+                desiredTrainers.add(trainer);
             }
         }
-
-        trainee.setTrainers(newTrainers);
+        trainee.setTrainers(desiredTrainers);
         dao.update(trainee);
-        LOG.info("Updated trainers list for trainee: {}, total trainers: {}", traineeUsername, newTrainers.size());
+        LOG.info("Updated trainers list for trainee: {}, total trainers: {}", traineeUsername, desiredTrainers.size());
 
-        return newTrainers;
+        return List.copyOf(desiredTrainers);
+    }
+
+    private Trainee applyUpdate(Trainee existing, Trainee trainee) {
+        User existingUser = existing.getUser();
+        User traineeUser = trainee.getUser();
+
+        existingUser.setFirstName(traineeUser.getFirstName());
+        existingUser.setLastName(traineeUser.getLastName());
+        existing.setDateOfBirth(trainee.getDateOfBirth());
+        existing.setAddress(trainee.getAddress());
+        dao.update(existing);
+        LOG.info("Updated trainee profile: {}", existingUser.getUsername());
+
+        return existing;
     }
 }

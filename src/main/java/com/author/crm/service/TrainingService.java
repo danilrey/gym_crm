@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface TrainingService {
-    Training create(Training training);
+    Training createForTrainer(String username, Training training);
 
     Training select(Long id);
 

@@ -9,6 +9,8 @@ public interface TrainerService {
 
     Trainer update(Trainer trainer);
 
+    Trainer updateByUsername(String username, Trainer trainer);
+
     Trainer select(Long id);
 
     Trainer selectByUsername(String username);
@@ -22,6 +24,4 @@ public interface TrainerService {
     boolean activateDeactivate(String username, boolean active);
 
     List<Trainer> getUnassignedTrainersForTrainee(String traineeUsername);
-
-    boolean matchCredentials(String username, String password);
 }

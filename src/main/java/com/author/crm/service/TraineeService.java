@@ -10,6 +10,8 @@ public interface TraineeService {
 
     Trainee update(Trainee trainee);
 
+    Trainee updateByUsername(String username, Trainee trainee);
+
     void delete(Long id);
 
     void deleteByUsername(String username);
@@ -27,8 +29,6 @@ public interface TraineeService {
     boolean changePassword(String username, String oldPassword, String newPassword);
 
     boolean activateDeactivate(String username, boolean active);
-
-    boolean matchCredentials(String username, String password);
 
     List<Trainer> updateTraineeTrainersList(String traineeUsername, List<String> trainerUsernames);
 }

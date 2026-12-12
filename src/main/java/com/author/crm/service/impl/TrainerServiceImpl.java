@@ -2,6 +2,7 @@ package com.author.crm.service.impl;
 
 import com.author.crm.dao.TrainerDao;
 import com.author.crm.model.Trainer;
+import com.author.crm.model.User;
 import com.author.crm.service.TrainerService;
 import com.author.crm.service.TrainingTypeService;
 import com.author.crm.util.CredentialGenerator;
@@ -12,12 +13,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Transactional
 public class TrainerServiceImpl implements TrainerService {
     private static final Logger LOG = LoggerFactory.getLogger(TrainerServiceImpl.class);
     private static final String TRAINER_NOT_FOUND_TEMPLATE = "Trainer not found: %s";
+    private static final String PROFILE_TYPE = "trainer";
+    private static final String PROFILE_TYPE_DISPLAY_NAME = "Trainer";
 
     private final TrainerDao dao;
     private final UsernameGenerator usernameGenerator;
@@ -34,42 +38,46 @@ public class TrainerServiceImpl implements TrainerService {
         ValidationUtils.validateTrainerForCreate(trainer);
         trainer.setSpecialization(trainingTypeService.getExistingTrainingType(trainer.getSpecialization()));
 
-        return usernameGenerator.createWithUniqueUsername(trainer.getFirstName(), trainer.getLastName(), username -> {
-            trainer.setUsername(username);
-            trainer.setPassword(CredentialGenerator.password());
-            LOG.info("Creating trainer profile: {}", username);
+        User trainerUser = trainer.getUser();
 
-            return dao.create(trainer);
-        });
+        return usernameGenerator.createWithUniqueUsername(
+                trainerUser.getFirstName(),
+                trainerUser.getLastName(),
+                username -> {
+                    trainerUser.setUsername(username);
+                    trainerUser.setPassword(CredentialGenerator.password());
+                    LOG.info("Creating trainer profile: {}", username);
+
+                    return dao.create(trainer);
+                }
+        );
     }
 
     @Override
     public Trainer update(Trainer trainer) {
         ValidationUtils.validateTrainerForUpdate(trainer);
-        LOG.info("Updating trainer profile: {}", trainer.getId() != null ? trainer.getId() : trainer.getUsername());
 
-        Trainer existing = getExistingTrainer(trainer);
+        return applyUpdate(getExistingTrainer(trainer), trainer);
+    }
 
-        existing.setFirstName(trainer.getFirstName());
-        existing.setLastName(trainer.getLastName());
-        existing.setActive(trainer.isActive());
-        existing.setSpecialization(trainingTypeService.getExistingTrainingType(trainer.getSpecialization()));
+    @Override
+    public Trainer updateByUsername(String username, Trainer trainer) {
+        ValidationUtils.validateTrainerForCreate(trainer);
 
-        dao.update(existing);
-
-        return existing;
+        return applyUpdate(selectByUsername(username), trainer);
     }
 
     @Override
     public Trainer select(Long id) {
-        LOG.info("Selecting trainer profile: {}", id);
+        LOG.debug("Selecting trainer profile: {}", id);
 
-        return dao.findById(id).orElseThrow(() -> new IllegalArgumentException(TRAINER_NOT_FOUND_TEMPLATE.formatted(String.valueOf(id))));
+        return dao.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(TRAINER_NOT_FOUND_TEMPLATE.formatted(id)));
     }
 
     @Override
     public Trainer selectByUsername(String username) {
-        LOG.info("Selecting trainer profile by username: {}", username);
+        LOG.debug("Selecting trainer profile by username: {}", username);
 
         return dao.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException(TRAINER_NOT_FOUND_TEMPLATE.formatted(username)));
@@ -77,19 +85,22 @@ public class TrainerServiceImpl implements TrainerService {
 
     @Override
     public Trainer getExistingTrainer(Trainer reference) {
+        Long id = Objects.requireNonNull(reference).getId();
+        User user = reference.getUser();
+        String username = user != null ? user.getUsername() : null;
         Trainer existing = null;
 
-        if (reference != null && reference.getId() != null) {
-            existing = dao.findById(reference.getId()).orElse(null);
+        if (id != null) {
+            existing = dao.findById(id).orElse(null);
         }
 
-        if (existing == null && reference != null && reference.getUsername() != null) {
-            existing = dao.findByUsername(reference.getUsername()).orElse(null);
+        if (existing == null && username != null) {
+            existing = dao.findByUsername(username).orElse(null);
         }
 
         if (existing == null) {
-            String identifier = reference == null ? null
-                    : reference.getId() != null ? String.valueOf(reference.getId()) : reference.getUsername();
+            String identifier = id != null ? id.toString() : username;
+
             throw new IllegalArgumentException(TRAINER_NOT_FOUND_TEMPLATE.formatted(identifier));
         }
 
@@ -98,7 +109,7 @@ public class TrainerServiceImpl implements TrainerService {
 
     @Override
     public List<Trainer> selectAll() {
-        LOG.info("Selecting all trainer profiles");
+        LOG.debug("Selecting all trainer profiles");
 
         return dao.findAll();
     }
@@ -108,9 +119,9 @@ public class TrainerServiceImpl implements TrainerService {
         ValidationUtils.validatePassword(newPassword);
         Trainer trainer = selectByUsername(username);
 
-        ValidationUtils.validateOldPassword(username, "trainer", oldPassword, trainer.getPassword());
+        ValidationUtils.validateOldPassword(username, PROFILE_TYPE, oldPassword, trainer.getUser().getPassword());
 
-        trainer.setPassword(newPassword);
+        trainer.getUser().setPassword(newPassword);
         dao.update(trainer);
         LOG.info("Password successfully changed for trainer: {}", username);
 
@@ -120,10 +131,10 @@ public class TrainerServiceImpl implements TrainerService {
     @Override
     public boolean activateDeactivate(String username, boolean active) {
         Trainer trainer = selectByUsername(username);
+        User user = trainer.getUser();
 
-        ValidationUtils.validateActiveStatusChange(username, "Trainer", trainer.isActive(), active);
-
-        trainer.setActive(active);
+        ValidationUtils.validateActiveStatusChange(username, PROFILE_TYPE_DISPLAY_NAME, user.isActive(), active);
+        user.setActive(active);
         dao.update(trainer);
         LOG.info("Updated active status for trainer {} to {}", username, active);
 
@@ -132,19 +143,21 @@ public class TrainerServiceImpl implements TrainerService {
 
     @Override
     public List<Trainer> getUnassignedTrainersForTrainee(String traineeUsername) {
-        LOG.info("Fetching unassigned trainers for trainee: {}", traineeUsername);
+        LOG.debug("Fetching unassigned trainers for trainee: {}", traineeUsername);
 
         return dao.findUnassignedTrainersByTraineeUsername(traineeUsername);
     }
 
-    @Override
-    public boolean matchCredentials(String username, String password) {
-        if (username == null || password == null) {
-            return false;
-        }
+    private Trainer applyUpdate(Trainer existing, Trainer trainer) {
+        User user = existing.getUser();
+        User trainerUser = trainer.getUser();
 
-        return dao.findByUsername(username)
-                .map(trainer -> password.equals(trainer.getPassword()))
-                .orElse(false);
+        user.setFirstName(trainerUser.getFirstName());
+        user.setLastName(trainerUser.getLastName());
+        existing.setSpecialization(trainingTypeService.getExistingTrainingType(trainer.getSpecialization()));
+        dao.update(existing);
+        LOG.info("Updated trainer profile: {}", user.getUsername());
+
+        return existing;
     }
 }

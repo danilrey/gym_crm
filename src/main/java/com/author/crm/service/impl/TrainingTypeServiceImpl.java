@@ -28,29 +28,20 @@ public class TrainingTypeServiceImpl implements TrainingTypeService {
 
             throw new IllegalArgumentException(TYPE_IDENTIFIER_REQUIRED);
         }
+        Long id = reference.getId();
 
-        if (reference.getId() != null) {
-            Long id = reference.getId();
-
+        if (id != null) {
             return dao.findById(id)
-                    .orElseThrow(() -> notFound(id));
+                    .orElseThrow(() -> new IllegalArgumentException(TYPE_NOT_FOUND_TEMPLATE.formatted(id)));
         }
-
         String name = reference.getTrainingTypeName();
 
         if (name != null && !name.isBlank()) {
             return dao.findByName(name)
-                    .orElseThrow(() -> notFound(name));
+                    .orElseThrow(() -> new IllegalArgumentException(TYPE_NOT_FOUND_TEMPLATE.formatted(name)));
         }
-
         LOG.warn("Cannot resolve training type: reference has neither id nor name");
 
         throw new IllegalArgumentException(TYPE_IDENTIFIER_REQUIRED);
-    }
-
-    private IllegalArgumentException notFound(Object identifier) {
-        LOG.warn("Training type not found: {}", identifier);
-
-        return new IllegalArgumentException(TYPE_NOT_FOUND_TEMPLATE.formatted(identifier));
     }
 }
