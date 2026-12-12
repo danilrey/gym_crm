@@ -5,7 +5,7 @@ import com.author.crm.model.Trainee;
 import java.util.Optional;
 
 public interface TraineeDao extends CrudDao<Trainee> {
-    boolean update(Trainee trainee);
+    void update(Trainee trainee);
 
     boolean deleteById(Long id);
 

@@ -1,9 +1,9 @@
-package com.author.crm.dao.impl;
+package com.author.crm.infrastructure.dao;
 
 import com.author.crm.dao.TrainingTypeDao;
+import com.author.crm.infrastructure.entity.TrainingTypeEntity;
 import com.author.crm.model.TrainingType;
 import org.hibernate.SessionFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -20,7 +20,6 @@ public class TrainingTypeDaoImpl implements TrainingTypeDao {
 
     private final SessionFactory sessionFactory;
 
-    @Autowired
     public TrainingTypeDaoImpl(SessionFactory sessionFactory) {
         this.sessionFactory = sessionFactory;
     }
@@ -31,7 +30,10 @@ public class TrainingTypeDaoImpl implements TrainingTypeDao {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(sessionFactory.getCurrentSession().find(TrainingType.class, id));
+        TrainingTypeEntity trainingTypeEntity = sessionFactory.getCurrentSession().find(TrainingTypeEntity.class, id);
+
+        return Optional.ofNullable(trainingTypeEntity)
+                .map(PersistenceMapper::toType);
     }
 
     @Override
@@ -40,13 +42,20 @@ public class TrainingTypeDaoImpl implements TrainingTypeDao {
             return Optional.empty();
         }
 
-        return sessionFactory.getCurrentSession().createQuery(FIND_BY_NAME_QUERY, TrainingType.class)
+        Optional<TrainingTypeEntity> trainingTypeEntity = sessionFactory.getCurrentSession().createQuery(FIND_BY_NAME_QUERY, TrainingTypeEntity.class)
                 .setParameter(PARAM_NAME, name.trim())
                 .uniqueResultOptional();
+
+        return trainingTypeEntity
+                .map(PersistenceMapper::toType);
     }
 
     @Override
     public List<TrainingType> findAll() {
-        return sessionFactory.getCurrentSession().createQuery(FIND_ALL_QUERY, TrainingType.class).getResultList();
+        List<TrainingTypeEntity> trainingTypeEntities = sessionFactory.getCurrentSession().createQuery(FIND_ALL_QUERY, TrainingTypeEntity.class).getResultList();
+
+        return trainingTypeEntities.stream()
+                .map(PersistenceMapper::toType)
+                .toList();
     }
 }

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TrainerDao extends CrudDao<Trainer> {
-    boolean update(Trainer trainer);
+    void update(Trainer trainer);
 
     Optional<Trainer> findByUsername(String username);
 

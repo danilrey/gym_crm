@@ -1,11 +1,11 @@
-package com.author.crm.dao.impl;
+package com.author.crm.infrastructure.dao;
 
 import com.author.crm.dao.UserDao;
+import com.author.crm.infrastructure.entity.UserEntity;
 import com.author.crm.model.User;
 import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -43,24 +43,35 @@ public class UserDaoImpl implements UserDao {
 
     private final SessionFactory sessionFactory;
 
-    @Autowired
     public UserDaoImpl(SessionFactory sessionFactory) {
         this.sessionFactory = sessionFactory;
     }
 
     @Override
     public User create(User user) {
-        LOG.debug("Persisting user: {}", user != null ? user.getUsername() : null);
-        sessionFactory.getCurrentSession().persist(user);
+        LOG.debug("Persisting user: {}", user.getUsername());
+
+        UserEntity entity = new UserEntity();
+
+        PersistenceMapper.copyUser(user, entity);
+        sessionFactory.getCurrentSession().persist(entity);
+        user.setId(entity.getId());
 
         return user;
     }
 
     @Override
     public User update(User user) {
-        LOG.debug("Merging user: {}", user != null ? user.getUsername() : null);
+        LOG.debug("Merging user: {}", user.getUsername());
 
-        return sessionFactory.getCurrentSession().merge(user);
+        UserEntity entity = new UserEntity();
+
+        entity.setId(user.getId());
+        PersistenceMapper.copyUser(user, entity);
+
+        UserEntity userEntity = sessionFactory.getCurrentSession().merge(entity);
+
+        return PersistenceMapper.toUser(userEntity);
     }
 
     @Override
@@ -68,8 +79,10 @@ public class UserDaoImpl implements UserDao {
         if (id == null) {
             return Optional.empty();
         }
+        UserEntity userEntity = sessionFactory.getCurrentSession().find(UserEntity.class, id);
 
-        return Optional.ofNullable(sessionFactory.getCurrentSession().find(User.class, id));
+        return Optional.ofNullable(userEntity)
+                .map(PersistenceMapper::toUser);
     }
 
     @Override
@@ -87,16 +100,6 @@ public class UserDaoImpl implements UserDao {
         return findUserByUsername(FIND_TRAINER_USER_BY_USERNAME_QUERY, username);
     }
 
-    private Optional<User> findUserByUsername(String query, String username) {
-        if (username == null) {
-            return Optional.empty();
-        }
-
-        return sessionFactory.getCurrentSession().createQuery(query, User.class)
-                .setParameter(PARAM_USERNAME, username)
-                .uniqueResultOptional();
-    }
-
     @Override
     public boolean existsByUsername(String username) {
         if (username == null) {
@@ -112,6 +115,23 @@ public class UserDaoImpl implements UserDao {
 
     @Override
     public List<User> findAll() {
-        return sessionFactory.getCurrentSession().createQuery(FIND_ALL_QUERY, User.class).getResultList();
+        List<UserEntity> userEntities = sessionFactory.getCurrentSession().createQuery(FIND_ALL_QUERY, UserEntity.class).getResultList();
+
+        return userEntities.stream()
+                .map(PersistenceMapper::toUser)
+                .toList();
+    }
+
+    private Optional<User> findUserByUsername(String query, String username) {
+        if (username == null) {
+            return Optional.empty();
+        }
+
+        Optional<UserEntity> userEntity = sessionFactory.getCurrentSession().createQuery(query, UserEntity.class)
+                .setParameter(PARAM_USERNAME, username)
+                .uniqueResultOptional();
+
+        return userEntity
+                .map(PersistenceMapper::toUser);
     }
 }
