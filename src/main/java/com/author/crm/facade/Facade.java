@@ -1,8 +1,10 @@
 package com.author.crm.facade;
 
+import com.author.crm.model.Credentials;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
 import com.author.crm.model.Training;
+import com.author.crm.model.TrainingCriteria;
 import com.author.crm.service.AuthenticationService;
 import com.author.crm.service.TraineeService;
 import com.author.crm.service.TrainerService;
@@ -39,94 +41,95 @@ public class Facade {
         return traineeService.create(trainee);
     }
 
-    public boolean matchTraineeCredentials(String username, String password) {
-        return authenticationService.authenticateTrainee(username, password);
+    public boolean matchTraineeCredentials(Credentials credentials) {
+        return authenticationService.authenticateTrainee(credentials);
     }
 
-    public boolean matchTrainerCredentials(String username, String password) {
-        return authenticationService.authenticateTrainer(username, password);
+    public boolean matchTrainerCredentials(Credentials credentials) {
+        return authenticationService.authenticateTrainer(credentials);
     }
 
-    public Trainer selectTrainerProfile(String username, String password) {
-        authenticationService.validateTrainerCredentials(username, password);
+    public Trainer selectTrainerProfile(Credentials credentials) {
+        authenticationService.validateTrainerCredentials(credentials);
 
-        return trainerService.selectByUsername(username);
+        return trainerService.selectByUsername(credentials.username());
     }
 
-    public Trainee selectTraineeProfile(String username, String password) {
-        authenticationService.validateTraineeCredentials(username, password);
+    public Trainee selectTraineeProfile(Credentials credentials) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return traineeService.selectByUsername(username);
+        return traineeService.selectByUsername(credentials.username());
     }
 
-    public boolean changeTraineePassword(String username, String oldPassword, String newPassword) {
-        authenticationService.validateTraineeCredentials(username, oldPassword);
+    public boolean changeTraineePassword(Credentials credentials, String newPassword) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return traineeService.changePassword(username, oldPassword, newPassword);
+        return traineeService.changePassword(credentials.username(), credentials.password(), newPassword);
     }
 
-    public boolean changeTrainerPassword(String username, String oldPassword, String newPassword) {
-        authenticationService.validateTrainerCredentials(username, oldPassword);
+    public boolean changeTrainerPassword(Credentials credentials, String newPassword) {
+        authenticationService.validateTrainerCredentials(credentials);
 
-        return trainerService.changePassword(username, oldPassword, newPassword);
+        return trainerService.changePassword(credentials.username(), credentials.password(), newPassword);
     }
 
-    public Trainer updateTrainer(String username, String password, Trainer trainer) {
-        authenticationService.validateTrainerCredentials(username, password);
+    public Trainer updateTrainer(Credentials credentials, Trainer trainer) {
+        authenticationService.validateTrainerCredentials(credentials);
 
-        return trainerService.update(trainer);
+        return trainerService.updateByUsername(credentials.username(), trainer);
     }
 
-    public Trainee updateTrainee(String username, String password, Trainee trainee) {
-        authenticationService.validateTraineeCredentials(username, password);
+    public Trainee updateTrainee(Credentials credentials, Trainee trainee) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return traineeService.update(trainee);
+        return traineeService.updateByUsername(credentials.username(), trainee);
     }
 
-    public boolean activateDeactivateTrainee(String username, String password, boolean active) {
-        authenticationService.validateTraineeCredentials(username, password);
+    public boolean activateDeactivateTrainee(Credentials credentials, boolean active) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return traineeService.activateDeactivate(username, active);
+        return traineeService.activateDeactivate(credentials.username(), active);
     }
 
-    public boolean activateDeactivateTrainer(String username, String password, boolean active) {
-        authenticationService.validateTrainerCredentials(username, password);
+    public boolean activateDeactivateTrainer(Credentials credentials, boolean active) {
+        authenticationService.validateTrainerCredentials(credentials);
 
-        return trainerService.activateDeactivate(username, active);
+        return trainerService.activateDeactivate(credentials.username(), active);
     }
 
-    public void deleteTrainee(String username, String password) {
-        authenticationService.validateTraineeCredentials(username, password);
-        traineeService.deleteByUsername(username);
+    public void deleteTrainee(Credentials credentials) {
+        authenticationService.validateTraineeCredentials(credentials);
+        traineeService.deleteByUsername(credentials.username());
     }
 
-    public List<Training> getTraineeTrainings(String username, String password, LocalDate fromDate, LocalDate toDate, String trainerName, String trainingType) {
-        authenticationService.validateTraineeCredentials(username, password);
+    public List<Training> getTraineeTrainings(Credentials credentials, TrainingCriteria criteria) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return trainingService.getTraineeTrainings(username, fromDate, toDate, trainerName, trainingType);
+        return trainingService.getTraineeTrainings(credentials.username(), criteria.fromDate(), criteria.toDate(),
+                criteria.trainerName(), criteria.trainingTypeName());
     }
 
-    public List<Training> getTrainerTrainings(String username, String password, LocalDate fromDate, LocalDate toDate, String traineeName) {
-        authenticationService.validateTrainerCredentials(username, password);
+    public List<Training> getTrainerTrainings(Credentials credentials, LocalDate fromDate, LocalDate toDate, String traineeName) {
+        authenticationService.validateTrainerCredentials(credentials);
 
-        return trainingService.getTrainerTrainings(username, fromDate, toDate, traineeName);
+        return trainingService.getTrainerTrainings(credentials.username(), fromDate, toDate, traineeName);
     }
 
-    public Training addTraining(String username, String password, Training training) {
-        authenticationService.validateCredentials(username, password);
+    public Training addTraining(Credentials credentials, Training training) {
+        authenticationService.validateTrainerCredentials(credentials);
 
-        return trainingService.create(training);
+        return trainingService.createForTrainer(credentials.username(), training);
     }
 
-    public List<Trainer> getUnassignedTrainersForTrainee(String username, String password) {
-        authenticationService.validateTraineeCredentials(username, password);
+    public List<Trainer> getUnassignedTrainersForTrainee(Credentials credentials) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return trainerService.getUnassignedTrainersForTrainee(username);
+        return trainerService.getUnassignedTrainersForTrainee(credentials.username());
     }
 
-    public List<Trainer> updateTraineeTrainersList(String username, String password, List<String> trainerUsernames) {
-        authenticationService.validateTraineeCredentials(username, password);
+    public List<Trainer> updateTraineeTrainersList(Credentials credentials, List<String> trainerUsernames) {
+        authenticationService.validateTraineeCredentials(credentials);
 
-        return traineeService.updateTraineeTrainersList(username, trainerUsernames);
+        return traineeService.updateTraineeTrainersList(credentials.username(), trainerUsernames);
     }
 }

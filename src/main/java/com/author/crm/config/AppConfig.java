@@ -53,7 +53,7 @@ public class AppConfig {
             @Value("${hibernate.hbm2ddl.auto:create-drop}") String hbm2ddl) {
         LocalSessionFactoryBean sessionFactory = new LocalSessionFactoryBean();
         sessionFactory.setDataSource(dataSource);
-        sessionFactory.setPackagesToScan("com.author.crm.model");
+        sessionFactory.setPackagesToScan("com.author.crm.infrastructure.entity");
 
         Properties hibernateProperties = new Properties();
         hibernateProperties.put("hibernate.dialect", dialect);
