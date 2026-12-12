@@ -1,44 +1,21 @@
 package com.author.crm.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-
 import java.time.LocalDate;
 import java.util.Objects;
 
-@Entity
-@Table(name = "trainings")
 public class Training {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "trainee_id", nullable = false)
     private Trainee trainee;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "trainer_id", nullable = false)
     private Trainer trainer;
 
-    @Column(name = "training_name", nullable = false)
     private String name;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "training_type_id", nullable = false)
     private TrainingType type;
 
-    @Column(name = "training_date", nullable = false)
     private LocalDate date;
 
-    @Column(name = "training_duration", nullable = false)
     private int duration;
 
     public Training() {
@@ -65,14 +42,8 @@ public class Training {
 
     public Training(Long id, Long traineeId, Long trainerId, String name, TrainingType type, LocalDate date, int duration) {
         this.id = id;
-        if (traineeId != null) {
-            this.trainee = new Trainee();
-            this.trainee.setId(traineeId);
-        }
-        if (trainerId != null) {
-            this.trainer = new Trainer();
-            this.trainer.setId(trainerId);
-        }
+        this.trainee = traineeId != null ? new Trainee(traineeId) : null;
+        this.trainer = trainerId != null ? new Trainer(trainerId) : null;
         this.name = name;
         this.type = type;
         this.date = date;
@@ -110,11 +81,10 @@ public class Training {
     public void setTraineeId(Long traineeId) {
         if (traineeId == null) {
             this.trainee = null;
+        } else if (this.trainee == null) {
+            this.trainee = new Trainee(traineeId);
         } else {
-            if (this.trainee == null) {
-                this.trainee = new Trainee();
-            }
-            this.trainee.setId(traineeId);
+            this.trainee = new Trainee(traineeId, this.trainee.getUser(), this.trainee.getDateOfBirth(), this.trainee.getAddress());
         }
     }
 
@@ -125,11 +95,10 @@ public class Training {
     public void setTrainerId(Long trainerId) {
         if (trainerId == null) {
             this.trainer = null;
+        } else if (this.trainer == null) {
+            this.trainer = new Trainer(trainerId);
         } else {
-            if (this.trainer == null) {
-                this.trainer = new Trainer();
-            }
-            this.trainer.setId(trainerId);
+            this.trainer = new Trainer(trainerId, this.trainer.getUser(), this.trainer.getSpecialization());
         }
     }
 
