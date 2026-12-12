@@ -2,6 +2,7 @@ package com.author.crm.service;
 
 import com.author.crm.dao.UserDao;
 import com.author.crm.exception.AuthenticationException;
+import com.author.crm.model.Credentials;
 import com.author.crm.model.User;
 import com.author.crm.service.impl.AuthenticationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,11 +50,11 @@ class AuthenticationServiceTest {
         User user = new User(FIRST_NAME, LAST_NAME, USERNAME, PASSWORD, true);
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-        boolean matches = authService.authenticate(USERNAME, PASSWORD);
-        boolean wrongPasswordMatches = authService.authenticate(USERNAME, WRONG_PASSWORD);
-        boolean unknownUsernameMatches = authService.authenticate(UNKNOWN_USERNAME, PASSWORD);
-        boolean nullUsernameMatches = authService.authenticate(null, PASSWORD);
-        boolean nullPasswordMatches = authService.authenticate(USERNAME, null);
+        boolean matches = authService.authenticate(new Credentials(USERNAME, PASSWORD));
+        boolean wrongPasswordMatches = authService.authenticate(new Credentials(USERNAME, WRONG_PASSWORD));
+        boolean unknownUsernameMatches = authService.authenticate(new Credentials(UNKNOWN_USERNAME, PASSWORD));
+        boolean nullUsernameMatches = authService.authenticate(new Credentials(null, PASSWORD));
+        boolean nullPasswordMatches = authService.authenticate(new Credentials(USERNAME, null));
 
         assertTrue(matches);
         assertFalse(wrongPasswordMatches);
@@ -67,9 +68,9 @@ class AuthenticationServiceTest {
         User traineeUser = new User(TRAINEE_FIRST_NAME, PROFILE_LAST_NAME, TRAINEE_USERNAME, TRAINEE_PASSWORD, true);
         when(userDao.findTraineeUserByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(traineeUser));
 
-        boolean matches = authService.authenticateTrainee(TRAINEE_USERNAME, TRAINEE_PASSWORD);
-        boolean wrongPasswordMatches = authService.authenticateTrainee(TRAINEE_USERNAME, WRONG_PASSWORD);
-        boolean unknownUsernameMatches = authService.authenticateTrainee(UNKNOWN_USERNAME, TRAINEE_PASSWORD);
+        boolean matches = authService.authenticateTrainee(new Credentials(TRAINEE_USERNAME, TRAINEE_PASSWORD));
+        boolean wrongPasswordMatches = authService.authenticateTrainee(new Credentials(TRAINEE_USERNAME, WRONG_PASSWORD));
+        boolean unknownUsernameMatches = authService.authenticateTrainee(new Credentials(UNKNOWN_USERNAME, TRAINEE_PASSWORD));
 
         assertTrue(matches);
         assertFalse(wrongPasswordMatches);
@@ -81,9 +82,9 @@ class AuthenticationServiceTest {
         User trainerUser = new User(TRAINER_FIRST_NAME, PROFILE_LAST_NAME, TRAINER_USERNAME, TRAINER_PASSWORD, true);
         when(userDao.findTrainerUserByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainerUser));
 
-        boolean matches = authService.authenticateTrainer(TRAINER_USERNAME, TRAINER_PASSWORD);
-        boolean wrongPasswordMatches = authService.authenticateTrainer(TRAINER_USERNAME, WRONG_PASSWORD);
-        boolean unknownUsernameMatches = authService.authenticateTrainer(UNKNOWN_USERNAME, TRAINER_PASSWORD);
+        boolean matches = authService.authenticateTrainer(new Credentials(TRAINER_USERNAME, TRAINER_PASSWORD));
+        boolean wrongPasswordMatches = authService.authenticateTrainer(new Credentials(TRAINER_USERNAME, WRONG_PASSWORD));
+        boolean unknownUsernameMatches = authService.authenticateTrainer(new Credentials(UNKNOWN_USERNAME, TRAINER_PASSWORD));
 
         assertTrue(matches);
         assertFalse(wrongPasswordMatches);
@@ -95,9 +96,9 @@ class AuthenticationServiceTest {
         User user = new User(FIRST_NAME, LAST_NAME, USERNAME, PASSWORD, true);
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-        assertDoesNotThrow(() -> authService.validateCredentials(USERNAME, PASSWORD));
-        assertThrows(AuthenticationException.class, () -> authService.validateCredentials(USERNAME, INVALID_PASSWORD));
-        assertThrows(AuthenticationException.class, () -> authService.validateCredentials(MISSING_USERNAME, PROFILE_PASSWORD));
+        assertDoesNotThrow(() -> authService.validateCredentials(new Credentials(USERNAME, PASSWORD)));
+        assertThrows(AuthenticationException.class, () -> authService.validateCredentials(new Credentials(USERNAME, INVALID_PASSWORD)));
+        assertThrows(AuthenticationException.class, () -> authService.validateCredentials(new Credentials(MISSING_USERNAME, PROFILE_PASSWORD)));
     }
 
     @Test
@@ -105,8 +106,8 @@ class AuthenticationServiceTest {
         User traineeUser = new User(TRAINEE_FIRST_NAME, PROFILE_LAST_NAME, TRAINEE_USERNAME, PROFILE_PASSWORD, true);
         when(userDao.findTraineeUserByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(traineeUser));
 
-        assertDoesNotThrow(() -> authService.validateTraineeCredentials(TRAINEE_USERNAME, PROFILE_PASSWORD));
-        assertThrows(AuthenticationException.class, () -> authService.validateTraineeCredentials(TRAINEE_USERNAME, WRONG_PROFILE_PASSWORD));
+        assertDoesNotThrow(() -> authService.validateTraineeCredentials(new Credentials(TRAINEE_USERNAME, PROFILE_PASSWORD)));
+        assertThrows(AuthenticationException.class, () -> authService.validateTraineeCredentials(new Credentials(TRAINEE_USERNAME, WRONG_PROFILE_PASSWORD)));
     }
 
     @Test
@@ -114,7 +115,7 @@ class AuthenticationServiceTest {
         User trainerUser = new User(TRAINER_FIRST_NAME, PROFILE_LAST_NAME, TRAINER_USERNAME, PROFILE_PASSWORD, true);
         when(userDao.findTrainerUserByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainerUser));
 
-        assertDoesNotThrow(() -> authService.validateTrainerCredentials(TRAINER_USERNAME, PROFILE_PASSWORD));
-        assertThrows(AuthenticationException.class, () -> authService.validateTrainerCredentials(TRAINER_USERNAME, WRONG_PROFILE_PASSWORD));
+        assertDoesNotThrow(() -> authService.validateTrainerCredentials(new Credentials(TRAINER_USERNAME, PROFILE_PASSWORD)));
+        assertThrows(AuthenticationException.class, () -> authService.validateTrainerCredentials(new Credentials(TRAINER_USERNAME, WRONG_PROFILE_PASSWORD)));
     }
 }

@@ -19,6 +19,8 @@ class UsernameGeneratorTest {
     private static final String AVAILABLE_USERNAME = "Alex.Jones";
     private static final String COLLIDING_FIRST_NAME = "Sam";
     private static final String COLLIDING_LAST_NAME = "Lee";
+    private static final String FIRST_COLLIDING_USERNAME = "Sam.Lee";
+    private static final String FIRST_SUFFIXED_USERNAME = "Sam.Lee1";
     private static final String EXPECTED_SUFFIXED_USERNAME = "Sam.Lee2";
 
     @Mock
@@ -39,14 +41,14 @@ class UsernameGeneratorTest {
 
     @Test
     void appendsSuffixUntilUsernameIsAvailable() {
-        when(userDao.existsByUsername("Sam.Lee")).thenReturn(true);
-        when(userDao.existsByUsername("Sam.Lee1")).thenReturn(true);
+        when(userDao.existsByUsername(FIRST_COLLIDING_USERNAME)).thenReturn(true);
+        when(userDao.existsByUsername(FIRST_SUFFIXED_USERNAME)).thenReturn(true);
 
         String username = generator.createWithUniqueUsername(COLLIDING_FIRST_NAME, COLLIDING_LAST_NAME, value -> value);
 
         assertEquals(EXPECTED_SUFFIXED_USERNAME, username);
-        verify(userDao).existsByUsername("Sam.Lee");
-        verify(userDao).existsByUsername("Sam.Lee1");
+        verify(userDao).existsByUsername(FIRST_COLLIDING_USERNAME);
+        verify(userDao).existsByUsername(FIRST_SUFFIXED_USERNAME);
         verify(userDao).existsByUsername(EXPECTED_SUFFIXED_USERNAME);
     }
 }

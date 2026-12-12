@@ -42,7 +42,8 @@ class TrainerServiceTest {
     private static final String EXISTING_FIRST_NAME = "Mike";
     private static final String EXISTING_LAST_NAME = "Tyson";
     private static final String YOGA_TYPE = "Yoga";
-    private static final String NOT_FOUND_MESSAGE = "Trainer not found: 999";
+    private static final long MISSING_TRAINER_ID = 999L;
+    private static final String NOT_FOUND_MESSAGE = "Trainer not found: " + MISSING_TRAINER_ID;
     private static final String UNKNOWN_TYPE_NAME = "Unknown";
     private static final String DEFAULT_PASSWORD = "password";
     private static final String PASSWORD_CHANGE_FIRST_NAME = "Alex";
@@ -54,18 +55,14 @@ class TrainerServiceTest {
     private static final String ACTIVE_FIRST_NAME = "Active";
     private static final String ACTIVE_LAST_NAME = "Trainer";
     private static final String ACTIVE_USERNAME = "Active.Trainer";
-    private static final String LOGIN_FIRST_NAME = "Test";
-    private static final String LOGIN_LAST_NAME = "User";
-    private static final String LOGIN_PASSWORD = "secretPass";
-    private static final String LOGIN_USERNAME = "Test.User";
     private static final String UNASSIGNED_FIRST_NAME = "Coach";
     private static final String UNASSIGNED_LAST_NAME = "Free";
     private static final String TRAINEE_USERNAME = "trainee.user";
     private static final String EMPTY_NAME = "";
     private static final int EXPECTED_TRAINER_COUNT = 1;
+    private static final int EXPECTED_PROFILE_LOOKUP_COUNT = 2;
     private static final int GENERATED_PASSWORD_LENGTH = 10;
     private static final long PROFILE_ID = 1L;
-    private static final long MISSING_TRAINER_ID = 999L;
     private static final long MISSING_TYPE_ID = 99L;
     private static final long UNASSIGNED_TRAINER_ID = 2L;
 
@@ -94,8 +91,8 @@ class TrainerServiceTest {
         Trainer created = trainerService.create(trainer);
 
         assertSame(trainer, created);
-        assertEquals(USERNAME, trainer.getUsername());
-        assertEquals(GENERATED_PASSWORD_LENGTH, trainer.getPassword().length());
+        assertEquals(USERNAME, trainer.getUser().getUsername());
+        assertEquals(GENERATED_PASSWORD_LENGTH, trainer.getUser().getPassword().length());
         verify(trainerDao).create(trainer);
     }
 
@@ -106,7 +103,7 @@ class TrainerServiceTest {
 
         Trainer trainer = trainerService.create(trainer(COLLIDING_FIRST_NAME, COLLIDING_LAST_NAME));
 
-        assertEquals(EXPECTED_COLLISION_USERNAME, trainer.getUsername());
+        assertEquals(EXPECTED_COLLISION_USERNAME, trainer.getUser().getUsername());
         verify(userDao).existsByUsername(COLLIDING_TRAINEE_USERNAME);
         verify(userDao).existsByUsername(EXPECTED_COLLISION_USERNAME);
     }
@@ -115,7 +112,6 @@ class TrainerServiceTest {
     void delegatesUpdateSelectAndSelectAll() {
         Trainer trainer = trainerWithId(PROFILE_ID, EXISTING_FIRST_NAME, EXISTING_LAST_NAME);
         when(trainingTypeDao.findByName(YOGA_TYPE)).thenReturn(Optional.of(new TrainingType(PROFILE_ID, YOGA_TYPE)));
-        when(trainerDao.update(any(Trainer.class))).thenReturn(true);
         when(trainerDao.findById(PROFILE_ID)).thenReturn(Optional.of(trainer));
         when(trainerDao.findAll()).thenReturn(List.of(trainer));
 
@@ -127,7 +123,7 @@ class TrainerServiceTest {
         assertSame(trainer, selected);
         assertEquals(List.of(trainer), results);
         verify(trainerDao).update(trainer);
-        verify(trainerDao, times(2)).findById(PROFILE_ID);
+        verify(trainerDao, times(EXPECTED_PROFILE_LOOKUP_COUNT)).findById(PROFILE_ID);
         verify(trainerDao, atLeastOnce()).findAll();
     }
 
@@ -150,8 +146,10 @@ class TrainerServiceTest {
         Trainer unknownByName = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, new TrainingType(UNKNOWN_TYPE_NAME));
         Trainer unknownById = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, new TrainingType(MISSING_TYPE_ID, null));
 
-        assertThrows(IllegalArgumentException.class, () -> trainerService.create(unknownByName));
-        assertThrows(IllegalArgumentException.class, () -> trainerService.create(unknownById));
+        assertThrows(IllegalArgumentException.class,
+                () -> trainerService.create(unknownByName));
+        assertThrows(IllegalArgumentException.class,
+                () -> trainerService.create(unknownById));
     }
 
     @Test
@@ -167,20 +165,20 @@ class TrainerServiceTest {
     @Test
     void changePasswordSuccessfullyWhenOldPasswordMatches() {
         Trainer trainer = trainerWithId(PROFILE_ID, PASSWORD_CHANGE_FIRST_NAME, PASSWORD_CHANGE_LAST_NAME);
-        trainer.setPassword(OLD_PASSWORD);
+        trainer.getUser().setPassword(OLD_PASSWORD);
         when(trainerDao.findByUsername(PASSWORD_CHANGE_USERNAME)).thenReturn(Optional.of(trainer));
 
         boolean result = trainerService.changePassword(PASSWORD_CHANGE_USERNAME, OLD_PASSWORD, NEW_PASSWORD);
 
         assertTrue(result);
-        assertEquals(NEW_PASSWORD, trainer.getPassword());
+        assertEquals(NEW_PASSWORD, trainer.getUser().getPassword());
         verify(trainerDao).update(trainer);
     }
 
     @Test
     void changePasswordFailsWhenOldPasswordMismatch() {
         Trainer trainer = trainerWithId(PROFILE_ID, PASSWORD_CHANGE_FIRST_NAME, PASSWORD_CHANGE_LAST_NAME);
-        trainer.setPassword(OLD_PASSWORD);
+        trainer.getUser().setPassword(OLD_PASSWORD);
         when(trainerDao.findByUsername(PASSWORD_CHANGE_USERNAME)).thenReturn(Optional.of(trainer));
 
         assertThrows(AuthenticationException.class, () ->
@@ -190,32 +188,18 @@ class TrainerServiceTest {
     @Test
     void activateDeactivateTogglesActiveStatus() {
         Trainer trainer = trainerWithId(PROFILE_ID, ACTIVE_FIRST_NAME, ACTIVE_LAST_NAME);
-        trainer.setActive(true);
+        trainer.getUser().setActive(true);
         when(trainerDao.findByUsername(ACTIVE_USERNAME)).thenReturn(Optional.of(trainer));
 
         boolean deactivated = trainerService.activateDeactivate(ACTIVE_USERNAME, false);
 
         assertTrue(deactivated);
-        assertFalse(trainer.isActive());
+        assertFalse(trainer.getUser().isActive());
 
-        assertThrows(IllegalStateException.class, () ->
-                trainerService.activateDeactivate(ACTIVE_USERNAME, false));
+        assertThrows(IllegalStateException.class,
+                () -> trainerService.activateDeactivate(ACTIVE_USERNAME, false));
     }
 
-    @Test
-    void matchCredentialsVerifiesPassword() {
-        Trainer trainer = trainerWithId(PROFILE_ID, LOGIN_FIRST_NAME, LOGIN_LAST_NAME);
-        trainer.setPassword(LOGIN_PASSWORD);
-        when(trainerDao.findByUsername(LOGIN_USERNAME)).thenReturn(Optional.of(trainer));
-
-        boolean matches = trainerService.matchCredentials(LOGIN_USERNAME, LOGIN_PASSWORD);
-        boolean wrongPasswordMatches = trainerService.matchCredentials(LOGIN_USERNAME, WRONG_PASSWORD);
-        boolean nullUsernameMatches = trainerService.matchCredentials(null, LOGIN_PASSWORD);
-
-        assertTrue(matches);
-        assertFalse(wrongPasswordMatches);
-        assertFalse(nullUsernameMatches);
-    }
 
     @Test
     void getUnassignedTrainersForTraineeDelegatesToDao() {
@@ -235,14 +219,19 @@ class TrainerServiceTest {
         Trainer withoutLastName = new Trainer(null, FIRST_NAME, EMPTY_NAME, null, null, true, new TrainingType(YOGA_TYPE));
         Trainer withoutSpecialization = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, null);
 
-        assertThrows(ValidationException.class, () -> trainerService.create(null));
-        assertThrows(ValidationException.class, () -> trainerService.create(withoutFirstName));
-        assertThrows(ValidationException.class, () -> trainerService.create(withoutLastName));
-        assertThrows(ValidationException.class, () -> trainerService.create(withoutSpecialization));
+        assertThrows(ValidationException.class,
+                () -> trainerService.create(null));
+        assertThrows(ValidationException.class,
+                () -> trainerService.create(withoutFirstName));
+        assertThrows(ValidationException.class,
+                () -> trainerService.create(withoutLastName));
+        assertThrows(ValidationException.class,
+                () -> trainerService.create(withoutSpecialization));
     }
 
     private void mockDefaultCreation() {
-        when(trainingTypeDao.findByName(YOGA_TYPE)).thenReturn(Optional.of(new TrainingType(PROFILE_ID, YOGA_TYPE)));
+        when(trainingTypeDao.findByName(YOGA_TYPE))
+                .thenReturn(Optional.of(new TrainingType(PROFILE_ID, YOGA_TYPE)));
         when(trainerDao.create(any(Trainer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }

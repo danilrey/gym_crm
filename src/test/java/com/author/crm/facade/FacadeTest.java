@@ -1,9 +1,11 @@
 package com.author.crm.facade;
 
 import com.author.crm.exception.AuthenticationException;
+import com.author.crm.model.Credentials;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
 import com.author.crm.model.Training;
+import com.author.crm.model.TrainingCriteria;
 import com.author.crm.service.AuthenticationService;
 import com.author.crm.service.TraineeService;
 import com.author.crm.service.TrainerService;
@@ -31,6 +33,7 @@ class FacadeTest {
     private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid credentials";
     private static final String USERNAME = "Test.User";
     private static final String PASSWORD = "password";
+    private static final Credentials CREDENTIALS = new Credentials(USERNAME, PASSWORD);
     private static final LocalDate FROM = LocalDate.of(2026, 1, 1);
     private static final LocalDate TO = LocalDate.of(2026, 1, 31);
 
@@ -70,18 +73,18 @@ class FacadeTest {
 
     @Test
     void matchTraineeCredentialsDelegatesToService() {
-        when(authenticationService.authenticateTrainee(USERNAME, PASSWORD)).thenReturn(true);
+        when(authenticationService.authenticateTrainee(CREDENTIALS)).thenReturn(true);
 
-        boolean result = facade.matchTraineeCredentials(USERNAME, PASSWORD);
+        boolean result = facade.matchTraineeCredentials(CREDENTIALS);
 
         assertTrue(result);
     }
 
     @Test
     void matchTrainerCredentialsDelegatesToService() {
-        when(authenticationService.authenticateTrainer(USERNAME, PASSWORD)).thenReturn(true);
+        when(authenticationService.authenticateTrainer(CREDENTIALS)).thenReturn(true);
 
-        boolean result = facade.matchTrainerCredentials(USERNAME, PASSWORD);
+        boolean result = facade.matchTrainerCredentials(CREDENTIALS);
 
         assertTrue(result);
     }
@@ -91,11 +94,11 @@ class FacadeTest {
         Trainer trainer = new Trainer();
         when(trainerService.selectByUsername(USERNAME)).thenReturn(trainer);
 
-        Trainer result = facade.selectTrainerProfile(USERNAME, PASSWORD);
+        Trainer result = facade.selectTrainerProfile(CREDENTIALS);
 
         assertSame(trainer, result);
         InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTrainerCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
         order.verify(trainerService).selectByUsername(USERNAME);
     }
 
@@ -104,11 +107,11 @@ class FacadeTest {
         Trainee trainee = new Trainee();
         when(traineeService.selectByUsername(USERNAME)).thenReturn(trainee);
 
-        Trainee result = facade.selectTraineeProfile(USERNAME, PASSWORD);
+        Trainee result = facade.selectTraineeProfile(CREDENTIALS);
 
         assertSame(trainee, result);
         InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(traineeService).selectByUsername(USERNAME);
     }
 
@@ -116,11 +119,11 @@ class FacadeTest {
     void changeTraineePasswordDelegatesToService() {
         when(traineeService.changePassword(USERNAME, PASSWORD, NEW_PASSWORD)).thenReturn(true);
 
-        boolean result = facade.changeTraineePassword(USERNAME, PASSWORD, NEW_PASSWORD);
+        boolean result = facade.changeTraineePassword(CREDENTIALS, NEW_PASSWORD);
 
         assertTrue(result);
         InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(traineeService).changePassword(USERNAME, PASSWORD, NEW_PASSWORD);
     }
 
@@ -128,49 +131,49 @@ class FacadeTest {
     void changeTrainerPasswordDelegatesToService() {
         when(trainerService.changePassword(USERNAME, PASSWORD, NEW_PASSWORD)).thenReturn(true);
 
-        boolean result = facade.changeTrainerPassword(USERNAME, PASSWORD, NEW_PASSWORD);
+        boolean result = facade.changeTrainerPassword(CREDENTIALS, NEW_PASSWORD);
 
         assertTrue(result);
         InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTrainerCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
         order.verify(trainerService).changePassword(USERNAME, PASSWORD, NEW_PASSWORD);
     }
 
     @Test
     void updateTrainerDelegatesToService() {
         Trainer trainer = new Trainer();
-        when(trainerService.update(trainer)).thenReturn(trainer);
+        when(trainerService.updateByUsername(USERNAME, trainer)).thenReturn(trainer);
 
-        Trainer result = facade.updateTrainer(USERNAME, PASSWORD, trainer);
+        Trainer result = facade.updateTrainer(CREDENTIALS, trainer);
 
         assertSame(trainer, result);
         InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTrainerCredentials(USERNAME, PASSWORD);
-        order.verify(trainerService).update(trainer);
+        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
+        order.verify(trainerService).updateByUsername(USERNAME, trainer);
     }
 
     @Test
     void updateTraineeDelegatesToService() {
         Trainee trainee = new Trainee();
-        when(traineeService.update(trainee)).thenReturn(trainee);
+        when(traineeService.updateByUsername(USERNAME, trainee)).thenReturn(trainee);
 
-        Trainee result = facade.updateTrainee(USERNAME, PASSWORD, trainee);
+        Trainee result = facade.updateTrainee(CREDENTIALS, trainee);
 
         assertSame(trainee, result);
         InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
-        order.verify(traineeService).update(trainee);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
+        order.verify(traineeService).updateByUsername(USERNAME, trainee);
     }
 
     @Test
     void activateDeactivateTraineeDelegatesToService() {
         when(traineeService.activateDeactivate(USERNAME, false)).thenReturn(true);
 
-        boolean result = facade.activateDeactivateTrainee(USERNAME, PASSWORD, false);
+        boolean result = facade.activateDeactivateTrainee(CREDENTIALS, false);
 
         assertTrue(result);
         InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(traineeService).activateDeactivate(USERNAME, false);
     }
 
@@ -178,20 +181,20 @@ class FacadeTest {
     void activateDeactivateTrainerDelegatesToService() {
         when(trainerService.activateDeactivate(USERNAME, false)).thenReturn(true);
 
-        boolean result = facade.activateDeactivateTrainer(USERNAME, PASSWORD, false);
+        boolean result = facade.activateDeactivateTrainer(CREDENTIALS, false);
 
         assertTrue(result);
         InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTrainerCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
         order.verify(trainerService).activateDeactivate(USERNAME, false);
     }
 
     @Test
     void deleteTraineeDelegatesToService() {
-        facade.deleteTrainee(USERNAME, PASSWORD);
+        facade.deleteTrainee(CREDENTIALS);
 
         InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(traineeService).deleteByUsername(USERNAME);
     }
 
@@ -200,11 +203,11 @@ class FacadeTest {
         List<Training> trainings = List.of(new Training());
         when(trainingService.getTraineeTrainings(USERNAME, FROM, TO, TRAINER_NAME, TRAINING_TYPE)).thenReturn(trainings);
 
-        List<Training> result = facade.getTraineeTrainings(USERNAME, PASSWORD, FROM, TO, TRAINER_NAME, TRAINING_TYPE);
+        List<Training> result = facade.getTraineeTrainings(CREDENTIALS, new TrainingCriteria(FROM, TO, TRAINER_NAME, TRAINING_TYPE));
 
         assertSame(trainings, result);
         InOrder order = inOrder(authenticationService, trainingService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(trainingService).getTraineeTrainings(USERNAME, FROM, TO, TRAINER_NAME, TRAINING_TYPE);
     }
 
@@ -213,25 +216,25 @@ class FacadeTest {
         List<Training> trainings = List.of(new Training());
         when(trainingService.getTrainerTrainings(USERNAME, FROM, TO, TRAINEE_NAME)).thenReturn(trainings);
 
-        List<Training> result = facade.getTrainerTrainings(USERNAME, PASSWORD, FROM, TO, TRAINEE_NAME);
+        List<Training> result = facade.getTrainerTrainings(CREDENTIALS, FROM, TO, TRAINEE_NAME);
 
         assertSame(trainings, result);
         InOrder order = inOrder(authenticationService, trainingService);
-        order.verify(authenticationService).validateTrainerCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
         order.verify(trainingService).getTrainerTrainings(USERNAME, FROM, TO, TRAINEE_NAME);
     }
 
     @Test
     void addTrainingDelegatesToService() {
         Training training = new Training();
-        when(trainingService.create(training)).thenReturn(training);
+        when(trainingService.createForTrainer(USERNAME, training)).thenReturn(training);
 
-        Training result = facade.addTraining(USERNAME, PASSWORD, training);
+        Training result = facade.addTraining(CREDENTIALS, training);
 
         assertSame(training, result);
         InOrder order = inOrder(authenticationService, trainingService);
-        order.verify(authenticationService).validateCredentials(USERNAME, PASSWORD);
-        order.verify(trainingService).create(training);
+        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
+        order.verify(trainingService).createForTrainer(USERNAME, training);
     }
 
     @Test
@@ -239,11 +242,11 @@ class FacadeTest {
         List<Trainer> trainers = List.of(new Trainer());
         when(trainerService.getUnassignedTrainersForTrainee(USERNAME)).thenReturn(trainers);
 
-        List<Trainer> result = facade.getUnassignedTrainersForTrainee(USERNAME, PASSWORD);
+        List<Trainer> result = facade.getUnassignedTrainersForTrainee(CREDENTIALS);
 
         assertSame(trainers, result);
         InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(trainerService).getUnassignedTrainersForTrainee(USERNAME);
     }
 
@@ -253,11 +256,11 @@ class FacadeTest {
         List<Trainer> trainers = List.of(new Trainer());
         when(traineeService.updateTraineeTrainersList(USERNAME, usernames)).thenReturn(trainers);
 
-        List<Trainer> result = facade.updateTraineeTrainersList(USERNAME, PASSWORD, usernames);
+        List<Trainer> result = facade.updateTraineeTrainersList(CREDENTIALS, usernames);
 
         assertSame(trainers, result);
         InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(USERNAME, PASSWORD);
+        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
         order.verify(traineeService).updateTraineeTrainersList(USERNAME, usernames);
     }
 
@@ -265,9 +268,9 @@ class FacadeTest {
     void invalidCredentialsPreventTrainingCreation() {
         Training training = new Training();
         doThrow(new AuthenticationException(INVALID_CREDENTIALS_MESSAGE))
-                .when(authenticationService).validateCredentials(USERNAME, PASSWORD);
+                .when(authenticationService).validateTrainerCredentials(CREDENTIALS);
 
-        assertThrows(AuthenticationException.class, () -> facade.addTraining(USERNAME, PASSWORD, training));
+        assertThrows(AuthenticationException.class, () -> facade.addTraining(CREDENTIALS, training));
         verifyNoInteractions(trainingService);
     }
 }

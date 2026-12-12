@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,7 +36,8 @@ class TraineeServiceTest {
     private static final String EXPECTED_COLLISION_USERNAME = "Alice.Cooper1";
     private static final String EXISTING_FIRST_NAME = "Bob";
     private static final String EXISTING_LAST_NAME = "Brown";
-    private static final String NOT_FOUND_MESSAGE = "Trainee not found: 999";
+    private static final long MISSING_TRAINEE_ID = 999L;
+    private static final String NOT_FOUND_MESSAGE = "Trainee not found: " + MISSING_TRAINEE_ID;
     private static final String DEFAULT_PASSWORD = "password";
     private static final String UNKNOWN_USERNAME = "Unknown";
     private static final String PASSWORD_CHANGE_FIRST_NAME = "Jane";
@@ -53,18 +55,15 @@ class TraineeServiceTest {
     private static final String ASSIGNED_TRAINER_LAST_NAME = "One";
     private static final String ASSIGNED_TRAINER_USERNAME = "Trainer.One";
     private static final String ASSIGNED_TRAINER_PASSWORD = "pass";
+    private static final String MISSING_TRAINER_USERNAME = "Missing.Trainer";
     private static final String YOGA_TYPE = "Yoga";
-    private static final String LOGIN_FIRST_NAME = "Test";
-    private static final String LOGIN_PASSWORD = "password123";
-    private static final String LOGIN_USERNAME = "Test.User";
-    private static final String WRONG_LOGIN_PASSWORD = "badpass";
     private static final String EMPTY_NAME = "";
     private static final String DEFAULT_ADDRESS = "Address";
     private static final LocalDate DATE_OF_BIRTH = LocalDate.of(1990, 1, 1);
     private static final int EXPECTED_TRAINER_COUNT = 1;
+    private static final int EXPECTED_PROFILE_LOOKUP_COUNT = 2;
     private static final int GENERATED_PASSWORD_LENGTH = 10;
     private static final long PROFILE_ID = 1L;
-    private static final long MISSING_TRAINEE_ID = 999L;
 
     @Mock
     private TraineeDao traineeDao;
@@ -87,8 +86,8 @@ class TraineeServiceTest {
         Trainee created = traineeService.create(trainee);
 
         assertSame(trainee, created);
-        assertEquals(USERNAME, trainee.getUsername());
-        assertEquals(GENERATED_PASSWORD_LENGTH, trainee.getPassword().length());
+        assertEquals(USERNAME, trainee.getUser().getUsername());
+        assertEquals(GENERATED_PASSWORD_LENGTH, trainee.getUser().getPassword().length());
         verify(traineeDao).create(trainee);
     }
 
@@ -100,8 +99,8 @@ class TraineeServiceTest {
         traineeService.addTrainerIfMissing(trainee, trainer);
         traineeService.addTrainerIfMissing(trainee, trainer);
 
-        assertEquals(List.of(trainer), trainee.getTrainers());
-        verify(traineeDao, times(1)).update(trainee);
+        assertEquals(Set.of(trainer), trainee.getTrainers());
+        verify(traineeDao).update(trainee);
     }
 
     @Test
@@ -111,7 +110,7 @@ class TraineeServiceTest {
 
         Trainee trainee = traineeService.create(trainee(COLLIDING_FIRST_NAME, COLLIDING_LAST_NAME));
 
-        assertEquals(EXPECTED_COLLISION_USERNAME, trainee.getUsername());
+        assertEquals(EXPECTED_COLLISION_USERNAME, trainee.getUser().getUsername());
         verify(userDao).existsByUsername(COLLIDING_TRAINER_USERNAME);
         verify(userDao).existsByUsername(EXPECTED_COLLISION_USERNAME);
     }
@@ -119,7 +118,6 @@ class TraineeServiceTest {
     @Test
     void delegatesUpdateDeleteSelectAndSelectAll() {
         Trainee trainee = traineeWithId(PROFILE_ID, EXISTING_FIRST_NAME, EXISTING_LAST_NAME);
-        when(traineeDao.update(any(Trainee.class))).thenReturn(true);
         when(traineeDao.findById(PROFILE_ID)).thenReturn(Optional.of(trainee));
         when(traineeDao.findAll()).thenReturn(List.of(trainee));
         when(traineeDao.deleteById(PROFILE_ID)).thenReturn(true);
@@ -134,7 +132,7 @@ class TraineeServiceTest {
         assertEquals(List.of(trainee), results);
         verify(traineeDao).update(trainee);
         verify(traineeDao).deleteById(PROFILE_ID);
-        verify(traineeDao, times(2)).findById(PROFILE_ID);
+        verify(traineeDao, times(EXPECTED_PROFILE_LOOKUP_COUNT)).findById(PROFILE_ID);
         verify(traineeDao, atLeastOnce()).findAll();
     }
 
@@ -178,20 +176,20 @@ class TraineeServiceTest {
     @Test
     void changePasswordSuccessfully() {
         Trainee trainee = traineeWithId(PROFILE_ID, PASSWORD_CHANGE_FIRST_NAME, PASSWORD_CHANGE_LAST_NAME);
-        trainee.setPassword(OLD_PASSWORD);
+        trainee.getUser().setPassword(OLD_PASSWORD);
         when(traineeDao.findByUsername(PASSWORD_CHANGE_USERNAME)).thenReturn(Optional.of(trainee));
 
         boolean changed = traineeService.changePassword(PASSWORD_CHANGE_USERNAME, OLD_PASSWORD, NEW_PASSWORD);
 
         assertTrue(changed);
-        assertEquals(NEW_PASSWORD, trainee.getPassword());
+        assertEquals(NEW_PASSWORD, trainee.getUser().getPassword());
         verify(traineeDao).update(trainee);
     }
 
     @Test
     void changePasswordThrowsWhenOldPasswordDoesNotMatch() {
         Trainee trainee = traineeWithId(PROFILE_ID, PASSWORD_CHANGE_FIRST_NAME, PASSWORD_CHANGE_LAST_NAME);
-        trainee.setPassword(OLD_PASSWORD);
+        trainee.getUser().setPassword(OLD_PASSWORD);
         when(traineeDao.findByUsername(PASSWORD_CHANGE_USERNAME)).thenReturn(Optional.of(trainee));
 
         assertThrows(AuthenticationException.class, () ->
@@ -201,13 +199,13 @@ class TraineeServiceTest {
     @Test
     void activateDeactivateTogglesActiveStatus() {
         Trainee trainee = traineeWithId(PROFILE_ID, ACTIVE_FIRST_NAME, ACTIVE_LAST_NAME);
-        trainee.setActive(true);
+        trainee.getUser().setActive(true);
         when(traineeDao.findByUsername(ACTIVE_USERNAME)).thenReturn(Optional.of(trainee));
 
         boolean deactivated = traineeService.activateDeactivate(ACTIVE_USERNAME, false);
 
         assertTrue(deactivated);
-        assertFalse(trainee.isActive());
+        assertFalse(trainee.getUser().isActive());
 
         assertThrows(IllegalStateException.class, () ->
                 traineeService.activateDeactivate(ACTIVE_USERNAME, false));
@@ -224,24 +222,21 @@ class TraineeServiceTest {
         List<Trainer> updated = traineeService.updateTraineeTrainersList(TRAINEE_USERNAME, List.of(ASSIGNED_TRAINER_USERNAME));
 
         assertEquals(EXPECTED_TRAINER_COUNT, updated.size());
-        assertEquals(ASSIGNED_TRAINER_USERNAME, updated.get(0).getUsername());
+        assertEquals(ASSIGNED_TRAINER_USERNAME, updated.get(0).getUser().getUsername());
         verify(traineeDao).update(trainee);
     }
 
     @Test
-    void matchCredentialsVerifiesPassword() {
-        Trainee trainee = traineeWithId(PROFILE_ID, LOGIN_FIRST_NAME, PROFILE_LAST_NAME);
-        trainee.setPassword(LOGIN_PASSWORD);
-        when(traineeDao.findByUsername(LOGIN_USERNAME)).thenReturn(Optional.of(trainee));
+    void updateTraineeTrainersListThrowsWhenTrainerUsernameIsUnknown() {
+        Trainee trainee = traineeWithId(PROFILE_ID, ACTIVE_LAST_NAME, PROFILE_LAST_NAME);
+        when(traineeDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername(MISSING_TRAINER_USERNAME)).thenReturn(Optional.empty());
 
-        boolean matches = traineeService.matchCredentials(LOGIN_USERNAME, LOGIN_PASSWORD);
-        boolean wrongPasswordMatches = traineeService.matchCredentials(LOGIN_USERNAME, WRONG_LOGIN_PASSWORD);
-        boolean nullUsernameMatches = traineeService.matchCredentials(null, LOGIN_PASSWORD);
-
-        assertTrue(matches);
-        assertFalse(wrongPasswordMatches);
-        assertFalse(nullUsernameMatches);
+        assertThrows(IllegalArgumentException.class,
+                () -> traineeService.updateTraineeTrainersList(TRAINEE_USERNAME, List.of(MISSING_TRAINER_USERNAME)));
+        verify(traineeDao, never()).update(any());
     }
+
 
     @Test
     void validationRejectsNullOrBlankFields() {
