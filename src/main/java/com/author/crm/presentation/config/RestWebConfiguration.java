@@ -2,14 +2,10 @@ package com.author.crm.presentation.config;
 
 import com.author.crm.domain.exception.AuthenticationException;
 import com.author.crm.domain.model.Credentials;
-import com.author.crm.presentation.advice.RestExceptionHandler;
-import com.author.crm.presentation.controller.AuthenticationController;
-import com.author.crm.presentation.controller.TraineeController;
-import com.author.crm.presentation.controller.TrainerController;
-import com.author.crm.presentation.controller.TrainingController;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.converter.HttpMessageConverters;
@@ -21,7 +17,6 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,10 +25,17 @@ import java.util.Base64;
 import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
-@EnableWebMvc
-@Import({AuthenticationController.class, TraineeController.class, TrainerController.class,
-        TrainingController.class, RestExceptionHandler.class})
 public class RestWebConfiguration implements WebMvcConfigurer {
+    private static final String API_URL_PATTERN = "/api/*";
+
+    @Bean
+    public FilterRegistrationBean<RestTransactionFilter> restTransactionFilterRegistration() {
+        FilterRegistrationBean<RestTransactionFilter> registration = new FilterRegistrationBean<>(new RestTransactionFilter());
+        registration.addUrlPatterns(API_URL_PATTERN);
+
+        return registration;
+    }
+
     public static LocalValidatorFactoryBean createValidator() {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.setMessageInterpolator(new ParameterMessageInterpolator());
