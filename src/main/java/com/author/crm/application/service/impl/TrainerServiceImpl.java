@@ -7,7 +7,7 @@ import com.author.crm.domain.model.TrainingType;
 import com.author.crm.domain.model.User;
 import com.author.crm.application.service.TrainerService;
 import com.author.crm.application.service.TrainingTypeService;
-import com.author.crm.util.CredentialGenerator;
+import com.author.crm.application.util.CredentialGenerator;
 import com.author.crm.domain.validation.ValidationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

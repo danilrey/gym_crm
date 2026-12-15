@@ -1,5 +1,6 @@
 package com.author.crm.util;
 
+import com.author.crm.application.util.CredentialGenerator;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;

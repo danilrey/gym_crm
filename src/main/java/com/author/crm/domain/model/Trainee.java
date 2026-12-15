@@ -28,10 +28,6 @@ public class Trainee {
         this(id, new User(), null, null);
     }
 
-    public Trainee(User user, LocalDate dateOfBirth, String address) {
-        this(null, user, dateOfBirth, address);
-    }
-
     public Trainee(Long id, User user, LocalDate dateOfBirth, String address) {
         this.id = id;
         this.user = user != null ? user : new User();

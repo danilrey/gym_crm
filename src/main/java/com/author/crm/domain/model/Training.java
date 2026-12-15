@@ -22,28 +22,13 @@ public class Training {
     }
 
     public Training(Trainee trainee, Trainer trainer, String name, TrainingType type, LocalDate date, int duration) {
-        this.trainee = trainee;
-        this.trainer = trainer;
-        this.name = name;
-        this.type = type;
-        this.date = date;
-        this.duration = duration;
+        this(null, trainee, trainer, name, type, date, duration);
     }
 
     public Training(Long id, Trainee trainee, Trainer trainer, String name, TrainingType type, LocalDate date, int duration) {
         this.id = id;
         this.trainee = trainee;
         this.trainer = trainer;
-        this.name = name;
-        this.type = type;
-        this.date = date;
-        this.duration = duration;
-    }
-
-    public Training(Long id, Long traineeId, Long trainerId, String name, TrainingType type, LocalDate date, int duration) {
-        this.id = id;
-        this.trainee = traineeId != null ? new Trainee(traineeId) : null;
-        this.trainer = trainerId != null ? new Trainer(trainerId) : null;
         this.name = name;
         this.type = type;
         this.date = date;
@@ -78,28 +63,8 @@ public class Training {
         return trainee != null ? trainee.getId() : null;
     }
 
-    public void setTraineeId(Long traineeId) {
-        if (traineeId == null) {
-            this.trainee = null;
-        } else if (this.trainee == null) {
-            this.trainee = new Trainee(traineeId);
-        } else {
-            this.trainee = new Trainee(traineeId, this.trainee.getUser(), this.trainee.getDateOfBirth(), this.trainee.getAddress());
-        }
-    }
-
     public Long getTrainerId() {
         return trainer != null ? trainer.getId() : null;
-    }
-
-    public void setTrainerId(Long trainerId) {
-        if (trainerId == null) {
-            this.trainer = null;
-        } else if (this.trainer == null) {
-            this.trainer = new Trainer(trainerId);
-        } else {
-            this.trainer = new Trainer(trainerId, this.trainer.getUser(), this.trainer.getSpecialization());
-        }
     }
 
     public String getName() {

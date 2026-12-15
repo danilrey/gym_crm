@@ -1,7 +1,7 @@
 package com.author.crm.application.service.impl;
 
 import com.author.crm.domain.dao.UserDao;
-import com.author.crm.util.CredentialGenerator;
+import com.author.crm.application.util.CredentialGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
