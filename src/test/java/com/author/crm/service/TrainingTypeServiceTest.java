@@ -1,16 +1,20 @@
 package com.author.crm.service;
 
-import com.author.crm.dao.TrainingTypeDao;
-import com.author.crm.model.TrainingType;
-import com.author.crm.service.impl.TrainingTypeServiceImpl;
+import com.author.crm.application.service.impl.TrainingTypeServiceImpl;
+import com.author.crm.domain.dao.TrainingTypeDao;
+import com.author.crm.domain.exception.ResourceNotFoundException;
+import com.author.crm.domain.exception.ValidationException;
+import com.author.crm.domain.model.TrainingType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Map;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
@@ -19,8 +23,8 @@ import static org.mockito.Mockito.when;
 class TrainingTypeServiceTest {
     private static final long TYPE_ID = 1L;
     private static final long MISSING_TYPE_ID = 99L;
-    private static final String TYPE_NAME = "Yoga";
-    private static final String MISSING_TYPE_NAME = "Unknown";
+    private static final TrainingType TYPE = TrainingType.YOGA;
+    private static final TrainingType MISSING_TYPE = TrainingType.ZUMBA;
 
     @Mock
     private TrainingTypeDao trainingTypeDao;
@@ -34,32 +38,34 @@ class TrainingTypeServiceTest {
 
     @Test
     void resolvesTrainingTypeById() {
-        TrainingType persisted = new TrainingType(TYPE_ID, TYPE_NAME);
-        when(trainingTypeDao.findById(TYPE_ID)).thenReturn(Optional.of(persisted));
+        when(trainingTypeDao.findById(TYPE_ID)).thenReturn(Optional.of(TYPE));
 
-        assertSame(persisted, service.getExistingTrainingType(new TrainingType(TYPE_ID, null)));
+        assertSame(TYPE, service.getById(TYPE_ID));
     }
 
     @Test
-    void resolvesTrainingTypeByName() {
-        TrainingType persisted = new TrainingType(TYPE_ID, TYPE_NAME);
-        when(trainingTypeDao.findByName(TYPE_NAME)).thenReturn(Optional.of(persisted));
+    void verifiesExistingTrainingType() {
+        when(trainingTypeDao.existsByType(TYPE)).thenReturn(true);
 
-        assertSame(persisted, service.getExistingTrainingType(new TrainingType(TYPE_NAME)));
+        assertSame(TYPE, service.requireExisting(TYPE));
+    }
+
+    @Test
+    void selectsAllTrainingTypesWithIds() {
+        Map<TrainingType, Long> catalog = Map.of(TYPE, TYPE_ID);
+        when(trainingTypeDao.findAllWithIds()).thenReturn(catalog);
+
+        assertEquals(catalog, service.selectAllWithIds());
     }
 
     @Test
     void throwsWhenTrainingTypeCannotBeResolved() {
         when(trainingTypeDao.findById(MISSING_TYPE_ID)).thenReturn(Optional.empty());
-        when(trainingTypeDao.findByName(MISSING_TYPE_NAME)).thenReturn(Optional.empty());
+        when(trainingTypeDao.existsByType(MISSING_TYPE)).thenReturn(false);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> service.getExistingTrainingType(new TrainingType(MISSING_TYPE_ID, null)));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.getExistingTrainingType(new TrainingType(MISSING_TYPE_NAME)));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.getExistingTrainingType(new TrainingType()));
-        assertThrows(IllegalArgumentException.class,
-                () -> service.getExistingTrainingType(null));
+        assertThrows(ResourceNotFoundException.class, () -> service.getById(MISSING_TYPE_ID));
+        assertThrows(ValidationException.class, () -> service.getById(null));
+        assertThrows(ResourceNotFoundException.class, () -> service.requireExisting(MISSING_TYPE));
+        assertThrows(ValidationException.class, () -> service.requireExisting(null));
     }
 }

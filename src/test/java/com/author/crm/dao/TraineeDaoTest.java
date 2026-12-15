@@ -1,9 +1,9 @@
 package com.author.crm.dao;
 
-import com.author.crm.infrastructure.dao.TraineeDaoImpl;
-import com.author.crm.infrastructure.entity.TraineeEntity;
-import com.author.crm.infrastructure.entity.UserEntity;
-import com.author.crm.model.Trainee;
+import com.author.crm.infrastructure.persistence.dao.TraineeDaoImpl;
+import com.author.crm.infrastructure.persistence.entity.TraineeEntity;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.domain.model.Trainee;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -66,8 +66,6 @@ class TraineeDaoTest {
         when(query.setParameter(anyString(), any())).thenReturn(query);
         when(query.uniqueResultOptional())
                 .thenReturn(Optional.of(entity))
-                .thenReturn(Optional.of(entity))
-                .thenReturn(Optional.empty())
                 .thenReturn(Optional.empty());
 
         Optional<Trainee> result = dao.findById(TRAINEE_ID);
@@ -86,7 +84,6 @@ class TraineeDaoTest {
         when(session.createQuery(anyString(), eq(TraineeEntity.class))).thenReturn(query);
         when(query.setParameter(anyString(), any())).thenReturn(query);
         when(query.uniqueResultOptional())
-                .thenReturn(Optional.of(entity))
                 .thenReturn(Optional.of(entity))
                 .thenReturn(Optional.empty());
 

@@ -1,8 +1,8 @@
 package com.author.crm.dao;
 
-import com.author.crm.infrastructure.dao.UserDaoImpl;
-import com.author.crm.infrastructure.entity.UserEntity;
-import com.author.crm.model.User;
+import com.author.crm.infrastructure.persistence.dao.UserDaoImpl;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.domain.model.User;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -26,7 +26,6 @@ class UserDaoTest {
     private static final String LAST_NAME = "User";
     private static final String USERNAME = "Test.User";
     private static final String PASSWORD = "secret";
-    private static final String MERGED_FIRST_NAME = "Merged";
     private static final String USERNAME_PARAMETER = "username";
     private static final String TRAINEE_QUERY_FRAGMENT = "FROM Trainee trainee";
     private static final String TRAINER_QUERY_FRAGMENT = "FROM Trainer trainer";
@@ -117,21 +116,21 @@ class UserDaoTest {
     }
 
     @Test
-    void returnsMappedMergedUser() {
+    void updatesManagedUserReference() {
         User user = new User(USER_ID, FIRST_NAME, LAST_NAME, USERNAME, PASSWORD, false);
-        UserEntity merged = storedUser();
-        merged.setFirstName(MERGED_FIRST_NAME);
+        UserEntity existing = storedUser();
         when(sessionFactory.getCurrentSession()).thenReturn(session);
-        when(session.merge(any(UserEntity.class))).thenReturn(merged);
+        when(session.getReference(UserEntity.class, USER_ID)).thenReturn(existing);
 
         User result = dao.update(user);
 
-        ArgumentCaptor<UserEntity> sentForMerge = ArgumentCaptor.forClass(UserEntity.class);
-        verify(session).merge(sentForMerge.capture());
-        assertEquals(USER_ID, sentForMerge.getValue().getId());
-        assertEquals(FIRST_NAME, sentForMerge.getValue().getFirstName());
-        assertFalse(sentForMerge.getValue().getActive());
-        assertEquals(MERGED_FIRST_NAME, result.getFirstName());
+        verify(session).getReference(UserEntity.class, USER_ID);
+        assertEquals(FIRST_NAME, existing.getFirstName());
+        assertEquals(LAST_NAME, existing.getLastName());
+        assertEquals(PASSWORD, existing.getPassword());
+        assertFalse(existing.getActive());
+        assertEquals(FIRST_NAME, result.getFirstName());
+        assertFalse(result.isActive());
         assertEquals(USERNAME, result.getUsername());
     }
 

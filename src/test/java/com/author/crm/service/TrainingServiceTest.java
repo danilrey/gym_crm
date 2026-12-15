@@ -1,21 +1,24 @@
 package com.author.crm.service;
 
-import com.author.crm.dao.TraineeDao;
-import com.author.crm.dao.TrainerDao;
-import com.author.crm.dao.TrainingDao;
-import com.author.crm.dao.TrainingTypeDao;
-import com.author.crm.dao.UserDao;
-import com.author.crm.exception.ValidationException;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.Training;
-import com.author.crm.model.TrainingType;
-import com.author.crm.model.User;
-import com.author.crm.service.impl.TraineeServiceImpl;
-import com.author.crm.service.impl.TrainerServiceImpl;
-import com.author.crm.service.impl.TrainingServiceImpl;
-import com.author.crm.service.impl.TrainingTypeServiceImpl;
-import com.author.crm.service.impl.UsernameGenerator;
+import com.author.crm.domain.dao.TraineeDao;
+import com.author.crm.domain.dao.TrainerDao;
+import com.author.crm.domain.dao.TrainingDao;
+import com.author.crm.domain.dao.TrainingTypeDao;
+import com.author.crm.domain.dao.UserDao;
+import com.author.crm.domain.exception.AccessDeniedException;
+import com.author.crm.domain.exception.ValidationException;
+import com.author.crm.domain.model.Trainee;
+import com.author.crm.domain.model.TraineeTrainingCriteria;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.TrainerTrainingCriteria;
+import com.author.crm.domain.model.Training;
+import com.author.crm.domain.model.TrainingType;
+import com.author.crm.domain.model.User;
+import com.author.crm.application.service.impl.TraineeServiceImpl;
+import com.author.crm.application.service.impl.TrainerServiceImpl;
+import com.author.crm.application.service.impl.TrainingServiceImpl;
+import com.author.crm.application.service.impl.TrainingTypeServiceImpl;
+import com.author.crm.application.service.impl.UsernameGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,13 +34,13 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TrainingServiceTest {
-    private static final String FITNESS_TYPE = "Fitness";
+    private static final TrainingType FITNESS_TYPE = TrainingType.FITNESS;
     private static final long MISSING_TRAINING_ID = 999L;
     private static final String NOT_FOUND_MESSAGE = "Training not found: " + MISSING_TRAINING_ID;
-    private static final String YOGA_TYPE = "Yoga";
+    private static final TrainingType YOGA_TYPE = TrainingType.YOGA;
     private static final String YOGA_TRAINING_NAME = "Yoga Flow";
     private static final String DEFAULT_YOGA_TRAINING_NAME = "Default Yoga";
-    private static final String UNKNOWN_TYPE_NAME = "Unknown";
+    private static final TrainingType MISSING_TYPE_NAME = TrainingType.ZUMBA;
     private static final String SESSION_NAME = "Session";
     private static final String TRAINEE_USERNAME = "trainee.user";
     private static final String TRAINER_NAME_FILTER = "Trainer";
@@ -50,14 +53,11 @@ class TrainingServiceTest {
     private static final LocalDate NEXT_TRAINING_DATE = LocalDate.of(2026, 5, 2);
     private static final LocalDate FILTER_DATE = LocalDate.of(2026, 5, 3);
     private static final long TRAINING_ID = 1L;
-    private static final long FITNESS_TYPE_ID = 1L;
-    private static final long YOGA_TYPE_ID = 2L;
     private static final int EXPECTED_TRAINING_COUNT = 1;
     private static final long TRAINEE_ID = 1L;
     private static final long TRAINER_ID = 2L;
     private static final long PERSISTED_TRAINING_ID = 7L;
     private static final int TRAINING_DURATION = 45;
-    private static final long MISSING_TYPE_ID = 99L;
     private static final int DEFAULT_DURATION = 60;
     private static final int NEGATIVE_DURATION = -5;
 
@@ -85,13 +85,12 @@ class TrainingServiceTest {
     @Test
     void delegatesCreateSelectAndSelectAll() {
         Training training = training(TRAINING_ID);
-        Trainee trainee = new Trainee();
+        Trainee trainee = trainee();
         Trainer trainer = trainer();
-        TrainingType fitnessType = new TrainingType(FITNESS_TYPE_ID, FITNESS_TYPE);
 
-        when(traineeDao.findById(TRAINEE_ID)).thenReturn(Optional.of(trainee));
-        when(trainerDao.findById(TRAINER_ID)).thenReturn(Optional.of(trainer));
-        when(trainingTypeDao.findByName(FITNESS_TYPE)).thenReturn(Optional.of(fitnessType));
+        when(traineeDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer));
+        when(trainingTypeDao.existsByType(FITNESS_TYPE)).thenReturn(true);
         when(trainingDao.create(training)).thenReturn(training);
         when(trainingDao.findById(TRAINING_ID)).thenReturn(Optional.of(training));
         when(trainingDao.findAll()).thenReturn(List.of(training));
@@ -101,7 +100,7 @@ class TrainingServiceTest {
         List<Training> allTrainings = service.selectAll();
 
         assertSame(training, created);
-        assertSame(fitnessType, training.getType());
+        assertSame(FITNESS_TYPE, training.getType());
         assertSame(training, selected);
         assertEquals(List.of(training), allTrainings);
         verify(trainingDao).create(training);
@@ -134,13 +133,12 @@ class TrainingServiceTest {
     void returnsDaoResultWhenCreatingTraining() {
         Training requested = training(null);
         Training persisted = training(PERSISTED_TRAINING_ID);
-        Trainee trainee = new Trainee();
+        Trainee trainee = trainee();
         Trainer trainer = trainer();
-        TrainingType fitnessType = new TrainingType(FITNESS_TYPE_ID, FITNESS_TYPE);
 
-        when(traineeDao.findById(TRAINEE_ID)).thenReturn(Optional.of(trainee));
-        when(trainerDao.findById(TRAINER_ID)).thenReturn(Optional.of(trainer));
-        when(trainingTypeDao.findByName(FITNESS_TYPE)).thenReturn(Optional.of(fitnessType));
+        when(traineeDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer));
+        when(trainingTypeDao.existsByType(FITNESS_TYPE)).thenReturn(true);
         when(trainingDao.create(requested)).thenReturn(persisted);
 
         Training created = service.createForTrainer(TRAINER_USERNAME, requested);
@@ -150,74 +148,80 @@ class TrainingServiceTest {
     }
 
     @Test
-    void resolvesTrainingTypeByIdAndFallsBackToTrainerSpecializationWhenNull() {
-        Trainee trainee = new Trainee();
-        TrainingType yogaType = new TrainingType(YOGA_TYPE_ID, YOGA_TYPE);
+    void resolvesTrainingTypeAndFallsBackToTrainerSpecializationWhenNull() {
+        Trainee trainee = trainee();
         Trainer trainer = trainer();
-        trainer.setSpecialization(yogaType);
+        trainer.setSpecialization(YOGA_TYPE);
 
-        when(traineeDao.findById(TRAINEE_ID)).thenReturn(Optional.of(trainee));
-        when(trainerDao.findById(TRAINER_ID)).thenReturn(Optional.of(trainer));
-        when(trainingTypeDao.findById(YOGA_TYPE_ID)).thenReturn(Optional.of(yogaType));
+        when(traineeDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer));
+        when(trainingTypeDao.existsByType(YOGA_TYPE)).thenReturn(true);
         when(trainingDao.create(any(Training.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Training withTypeById = new Training(null, TRAINEE_ID, TRAINER_ID, YOGA_TRAINING_NAME, new TrainingType(YOGA_TYPE_ID, null),
+        Training withExplicitType = new Training(null, trainee(), trainer(), YOGA_TRAINING_NAME, YOGA_TYPE,
                 TRAINING_DATE, TRAINING_DURATION);
-        Training withNullType = new Training(null, TRAINEE_ID, TRAINER_ID, DEFAULT_YOGA_TRAINING_NAME, null,
+        Training withNullType = new Training(null, trainee(), trainer(), DEFAULT_YOGA_TRAINING_NAME, null,
                 NEXT_TRAINING_DATE, TRAINING_DURATION);
 
-        Training foundById = service.createForTrainer(TRAINER_USERNAME, withTypeById);
+        Training foundExplicit = service.createForTrainer(TRAINER_USERNAME, withExplicitType);
         Training foundBySpecialization = service.createForTrainer(TRAINER_USERNAME, withNullType);
 
-        assertSame(yogaType, foundById.getType());
-        assertSame(yogaType, foundBySpecialization.getType());
+        assertSame(YOGA_TYPE, foundExplicit.getType());
+        assertSame(YOGA_TYPE, foundBySpecialization.getType());
     }
 
     @Test
-    void throwsExceptionWhenTrainingTypeDoesNotExistOrHasNoIdentifier() {
-        Trainee trainee = new Trainee();
+    void throwsExceptionWhenTrainingTypeDoesNotExist() {
+        Trainee trainee = trainee();
         Trainer trainer = trainer();
 
-        when(traineeDao.findById(TRAINEE_ID)).thenReturn(Optional.of(trainee));
-        when(trainerDao.findById(TRAINER_ID)).thenReturn(Optional.of(trainer));
-        when(trainingTypeDao.findById(MISSING_TYPE_ID)).thenReturn(Optional.empty());
-        when(trainingTypeDao.findByName(UNKNOWN_TYPE_NAME)).thenReturn(Optional.empty());
+        when(traineeDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(trainee));
+        when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer));
+        when(trainingTypeDao.existsByType(MISSING_TYPE_NAME)).thenReturn(false);
 
-        Training unknownById = new Training(null, TRAINEE_ID, TRAINER_ID, SESSION_NAME, new TrainingType(MISSING_TYPE_ID, null),
-                TRAINING_DATE, TRAINING_DURATION);
-        Training unknownByName = new Training(null, TRAINEE_ID, TRAINER_ID, SESSION_NAME, new TrainingType(UNKNOWN_TYPE_NAME),
-                TRAINING_DATE, TRAINING_DURATION);
-        Training withoutIdentifier = new Training(null, TRAINEE_ID, TRAINER_ID, SESSION_NAME, new TrainingType(),
+        Training unknownType = new Training(null, trainee(), trainer(), SESSION_NAME, MISSING_TYPE_NAME,
                 TRAINING_DATE, TRAINING_DURATION);
 
-        assertThrows(IllegalArgumentException.class, () -> service.createForTrainer(TRAINER_USERNAME, unknownById));
-        assertThrows(IllegalArgumentException.class, () -> service.createForTrainer(TRAINER_USERNAME, unknownByName));
-        assertThrows(IllegalArgumentException.class, () -> service.createForTrainer(TRAINER_USERNAME, withoutIdentifier));
+        assertThrows(IllegalArgumentException.class, () -> service.createForTrainer(TRAINER_USERNAME, unknownType));
     }
 
     @Test
     void delegatesCriteriaQueriesToDao() {
-        when(trainingDao.findTraineeTrainings(TRAINEE_USERNAME, FILTER_DATE, FILTER_DATE, TRAINER_NAME_FILTER, YOGA_TYPE))
+        TraineeTrainingCriteria traineeCriteria = new TraineeTrainingCriteria(
+                FILTER_DATE, FILTER_DATE, TRAINER_NAME_FILTER, YOGA_TYPE);
+        TrainerTrainingCriteria trainerCriteria = new TrainerTrainingCriteria(
+                FILTER_DATE, FILTER_DATE, TRAINEE_NAME_FILTER);
+        when(trainingDao.findTraineeTrainings(TRAINEE_USERNAME, traineeCriteria))
                 .thenReturn(List.of(training(TRAINING_ID)));
-        when(trainingDao.findTrainerTrainings(TRAINER_USERNAME, FILTER_DATE, FILTER_DATE, TRAINEE_NAME_FILTER))
+        when(trainingDao.findTrainerTrainings(TRAINER_USERNAME, trainerCriteria))
                 .thenReturn(List.of(training(TRAINING_ID)));
 
-        List<Training> traineeTrainings = service.getTraineeTrainings(TRAINEE_USERNAME, FILTER_DATE, FILTER_DATE, TRAINER_NAME_FILTER, YOGA_TYPE);
-        List<Training> trainerTrainings = service.getTrainerTrainings(TRAINER_USERNAME, FILTER_DATE, FILTER_DATE, TRAINEE_NAME_FILTER);
+        List<Training> traineeTrainings = service.getTraineeTrainings(TRAINEE_USERNAME, traineeCriteria);
+        List<Training> trainerTrainings = service.getTrainerTrainings(TRAINER_USERNAME, trainerCriteria);
 
         assertEquals(EXPECTED_TRAINING_COUNT, traineeTrainings.size());
         assertEquals(EXPECTED_TRAINING_COUNT, trainerTrainings.size());
-        verify(trainingDao).findTraineeTrainings(TRAINEE_USERNAME, FILTER_DATE, FILTER_DATE, TRAINER_NAME_FILTER, YOGA_TYPE);
-        verify(trainingDao).findTrainerTrainings(TRAINER_USERNAME, FILTER_DATE, FILTER_DATE, TRAINEE_NAME_FILTER);
+        verify(trainingDao).findTraineeTrainings(TRAINEE_USERNAME, traineeCriteria);
+        verify(trainingDao).findTrainerTrainings(TRAINER_USERNAME, trainerCriteria);
+    }
+
+    @Test
+    void rejectsReversedTrainingPeriodsBeforeQueryingDao() {
+        assertThrows(ValidationException.class, () -> service.getTraineeTrainings(
+                TRAINEE_USERNAME, new TraineeTrainingCriteria(FILTER_DATE, TRAINING_DATE, TRAINER_NAME_FILTER, YOGA_TYPE)));
+        assertThrows(ValidationException.class, () -> service.getTrainerTrainings(
+                TRAINER_USERNAME, new TrainerTrainingCriteria(FILTER_DATE, TRAINING_DATE, TRAINEE_NAME_FILTER)));
+
+        verifyNoInteractions(trainingDao);
     }
 
     @Test
     void validationRejectsInvalidTraining() {
-        Training withoutName = new Training(null, TRAINEE_ID, TRAINER_ID, EMPTY_TRAINING_NAME, new TrainingType(YOGA_TYPE),
+        Training withoutName = new Training(null, trainee(), trainer(), EMPTY_TRAINING_NAME, YOGA_TYPE,
                 FILTER_DATE, DEFAULT_DURATION);
-        Training withoutDate = new Training(null, TRAINEE_ID, TRAINER_ID, TRAINING_NAME, new TrainingType(YOGA_TYPE),
+        Training withoutDate = new Training(null, trainee(), trainer(), TRAINING_NAME, YOGA_TYPE,
                 null, DEFAULT_DURATION);
-        Training withNegativeDuration = new Training(null, TRAINEE_ID, TRAINER_ID, TRAINING_NAME, new TrainingType(YOGA_TYPE),
+        Training withNegativeDuration = new Training(null, trainee(), trainer(), TRAINING_NAME, YOGA_TYPE,
                 FILTER_DATE, NEGATIVE_DURATION);
 
         assertThrows(ValidationException.class, () -> service.createForTrainer(TRAINER_USERNAME, null));
@@ -229,24 +233,39 @@ class TrainingServiceTest {
     @Test
     void throwsExceptionWhenTraineeOrTrainerDoesNotExist() {
         Training training = training(null);
-        when(trainerDao.findById(TRAINER_ID))
+        when(trainerDao.findByUsername(TRAINER_USERNAME))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(trainer()));
 
         assertThrows(IllegalArgumentException.class, () -> service.createForTrainer(TRAINER_USERNAME, training));
 
-        when(traineeDao.findById(TRAINEE_ID)).thenReturn(Optional.empty());
+        when(traineeDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> service.createForTrainer(TRAINER_USERNAME, training));
     }
 
+    @Test
+    void rejectsDifferentTrainerWithAccessDenied() {
+        Training training = training(null);
+        when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer()));
+
+        assertThrows(AccessDeniedException.class, () -> service.createForTrainer("Other.Trainer", training));
+        verifyNoInteractions(traineeDao, trainingDao);
+    }
+
     private Training training(Long id) {
-        return new Training(id, TRAINEE_ID, TRAINER_ID, CARDIO_TRAINING_NAME, new TrainingType(FITNESS_TYPE),
+        return new Training(id, trainee(), trainer(), CARDIO_TRAINING_NAME, FITNESS_TYPE,
                 TRAINING_DATE, TRAINING_DURATION);
     }
 
+    private Trainee trainee() {
+        Trainee trainee = new Trainee(TRAINEE_ID);
+        trainee.setUser(new User(null, null, TRAINEE_USERNAME, null, true));
+        return trainee;
+    }
+
     private Trainer trainer() {
-        Trainer trainer = new Trainer();
+        Trainer trainer = new Trainer(TRAINER_ID);
         trainer.setUser(new User(null, null, TRAINER_USERNAME, null, true));
         return trainer;
     }

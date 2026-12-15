@@ -1,11 +1,11 @@
 package com.author.crm.dao;
 
-import com.author.crm.infrastructure.dao.TrainerDaoImpl;
-import com.author.crm.infrastructure.entity.TrainerEntity;
-import com.author.crm.infrastructure.entity.TrainingTypeEntity;
-import com.author.crm.infrastructure.entity.UserEntity;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.TrainingType;
+import com.author.crm.infrastructure.persistence.dao.TrainerDaoImpl;
+import com.author.crm.infrastructure.persistence.entity.TrainerEntity;
+import com.author.crm.infrastructure.persistence.entity.TrainingTypeEntity;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.TrainingType;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -26,13 +26,14 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class TrainerDaoTest {
     private static final String USERNAME_PARAMETER = "username";
+    private static final String USERNAMES_PARAMETER = "usernames";
     private static final String USERNAME = "Test.User";
     private static final String TRAINEE_USERNAME_PARAMETER = "traineeUsername";
-    private static final String SPECIALIZATION_NAME = "Yoga";
+    private static final TrainingType SPECIALIZATION_NAME = TrainingType.YOGA;
     private static final String UPDATED_FIRST_NAME = "Updated";
-    private static final long TYPE_ID = 3L;
     private static final long TRAINER_ID = 1L;
     private static final long MISSING_TRAINER_ID = 2L;
+    private static final String TRAINING_TYPE = "trainingType";
 
     @Mock
     private SessionFactory sessionFactory;
@@ -40,6 +41,8 @@ class TrainerDaoTest {
     private Session session;
     @Mock
     private Query<TrainerEntity> query;
+    @Mock
+    private Query<TrainingTypeEntity> typeQuery;
 
     @InjectMocks
     private TrainerDaoImpl dao;
@@ -48,10 +51,12 @@ class TrainerDaoTest {
     void persistsNewTrainer() {
         Trainer trainer = new Trainer();
         trainer.getUser().setUsername(USERNAME);
-        trainer.setSpecialization(new TrainingType(TYPE_ID, SPECIALIZATION_NAME));
+        trainer.setSpecialization(SPECIALIZATION_NAME);
         TrainingTypeEntity specialization = new TrainingTypeEntity();
         when(sessionFactory.getCurrentSession()).thenReturn(session);
-        when(session.find(TrainingTypeEntity.class, TYPE_ID)).thenReturn(specialization);
+        when(session.createQuery(anyString(), eq(TrainingTypeEntity.class))).thenReturn(typeQuery);
+        when(typeQuery.setParameter(TRAINING_TYPE, SPECIALIZATION_NAME)).thenReturn(typeQuery);
+        when(typeQuery.uniqueResultOptional()).thenReturn(Optional.of(specialization));
 
         Trainer created = dao.create(trainer);
 
@@ -70,8 +75,6 @@ class TrainerDaoTest {
         when(query.setParameter(anyString(), any())).thenReturn(query);
         when(query.uniqueResultOptional())
                 .thenReturn(Optional.of(entity))
-                .thenReturn(Optional.of(entity))
-                .thenReturn(Optional.empty())
                 .thenReturn(Optional.empty());
 
         Optional<Trainer> result = dao.findById(TRAINER_ID);
@@ -91,7 +94,6 @@ class TrainerDaoTest {
         when(query.setParameter(anyString(), any())).thenReturn(query);
         when(query.uniqueResultOptional())
                 .thenReturn(Optional.of(entity))
-                .thenReturn(Optional.of(entity))
                 .thenReturn(Optional.empty());
 
         Optional<Trainer> result = dao.findByUsername(USERNAME);
@@ -108,12 +110,14 @@ class TrainerDaoTest {
     void updatesManagedTrainer() {
         Trainer changes = new Trainer(TRAINER_ID);
         changes.getUser().setFirstName(UPDATED_FIRST_NAME);
-        changes.setSpecialization(new TrainingType(TYPE_ID, SPECIALIZATION_NAME));
+        changes.setSpecialization(SPECIALIZATION_NAME);
         TrainerEntity stored = storedTrainer();
         TrainingTypeEntity specialization = new TrainingTypeEntity();
         when(sessionFactory.getCurrentSession()).thenReturn(session);
         when(session.getReference(TrainerEntity.class, TRAINER_ID)).thenReturn(stored);
-        when(session.getReference(TrainingTypeEntity.class, TYPE_ID)).thenReturn(specialization);
+        when(session.createQuery(anyString(), eq(TrainingTypeEntity.class))).thenReturn(typeQuery);
+        when(typeQuery.setParameter(TRAINING_TYPE, SPECIALIZATION_NAME)).thenReturn(typeQuery);
+        when(typeQuery.uniqueResultOptional()).thenReturn(Optional.of(specialization));
 
         dao.update(changes);
 
@@ -145,6 +149,24 @@ class TrainerDaoTest {
         List<Trainer> results = dao.findUnassignedTrainersByTraineeUsername(USERNAME);
 
         assertEquals(List.of(USERNAME), results.stream().map(t -> t.getUser().getUsername()).toList());
+    }
+
+    @Test
+    void findsTrainersByUsernamesInBatchAndSkipsEmptyInput() {
+        TrainerEntity trainer = storedTrainer();
+        List<String> usernames = List.of(USERNAME);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(TrainerEntity.class))).thenReturn(query);
+        when(query.setParameter(USERNAMES_PARAMETER, usernames)).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of(trainer));
+
+        List<Trainer> results = dao.findByUsernames(usernames);
+        List<Trainer> empty = dao.findByUsernames(List.of());
+        List<Trainer> nullResult = dao.findByUsernames(null);
+
+        assertEquals(List.of(USERNAME), results.stream().map(t -> t.getUser().getUsername()).toList());
+        assertTrue(empty.isEmpty());
+        assertTrue(nullResult.isEmpty());
     }
 
     private static TrainerEntity storedTrainer() {

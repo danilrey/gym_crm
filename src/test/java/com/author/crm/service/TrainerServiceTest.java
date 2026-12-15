@@ -1,15 +1,14 @@
 package com.author.crm.service;
 
-import com.author.crm.dao.TrainerDao;
-import com.author.crm.dao.TrainingTypeDao;
-import com.author.crm.dao.UserDao;
-import com.author.crm.exception.AuthenticationException;
-import com.author.crm.exception.ValidationException;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.TrainingType;
-import com.author.crm.service.impl.TrainerServiceImpl;
-import com.author.crm.service.impl.TrainingTypeServiceImpl;
-import com.author.crm.service.impl.UsernameGenerator;
+import com.author.crm.application.service.impl.TrainerServiceImpl;
+import com.author.crm.application.service.impl.TrainingTypeServiceImpl;
+import com.author.crm.application.service.impl.UsernameGenerator;
+import com.author.crm.domain.dao.TrainerDao;
+import com.author.crm.domain.dao.TrainingTypeDao;
+import com.author.crm.domain.dao.UserDao;
+import com.author.crm.domain.exception.ValidationException;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.TrainingType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,29 +39,18 @@ class TrainerServiceTest {
     private static final String EXPECTED_COLLISION_USERNAME = "Sara.Connor1";
     private static final String EXISTING_FIRST_NAME = "Mike";
     private static final String EXISTING_LAST_NAME = "Tyson";
-    private static final String YOGA_TYPE = "Yoga";
+    private static final TrainingType YOGA_TYPE = TrainingType.YOGA;
     private static final long MISSING_TRAINER_ID = 999L;
     private static final String NOT_FOUND_MESSAGE = "Trainer not found: " + MISSING_TRAINER_ID;
-    private static final String UNKNOWN_TYPE_NAME = "Unknown";
+    private static final TrainingType MISSING_TYPE_NAME = TrainingType.ZUMBA;
     private static final String DEFAULT_PASSWORD = "password";
-    private static final String PASSWORD_CHANGE_FIRST_NAME = "Alex";
-    private static final String PASSWORD_CHANGE_LAST_NAME = "Smith";
-    private static final String OLD_PASSWORD = "oldPass123";
-    private static final String PASSWORD_CHANGE_USERNAME = "Alex.Smith";
-    private static final String NEW_PASSWORD = "newPass456";
-    private static final String WRONG_PASSWORD = "wrongPass";
-    private static final String ACTIVE_FIRST_NAME = "Active";
-    private static final String ACTIVE_LAST_NAME = "Trainer";
-    private static final String ACTIVE_USERNAME = "Active.Trainer";
     private static final String UNASSIGNED_FIRST_NAME = "Coach";
     private static final String UNASSIGNED_LAST_NAME = "Free";
     private static final String TRAINEE_USERNAME = "trainee.user";
     private static final String EMPTY_NAME = "";
     private static final int EXPECTED_TRAINER_COUNT = 1;
-    private static final int EXPECTED_PROFILE_LOOKUP_COUNT = 2;
     private static final int GENERATED_PASSWORD_LENGTH = 10;
     private static final long PROFILE_ID = 1L;
-    private static final long MISSING_TYPE_ID = 99L;
     private static final long UNASSIGNED_TRAINER_ID = 2L;
 
     @Mock
@@ -111,7 +98,8 @@ class TrainerServiceTest {
     @Test
     void delegatesUpdateSelectAndSelectAll() {
         Trainer trainer = trainerWithId(PROFILE_ID, EXISTING_FIRST_NAME, EXISTING_LAST_NAME);
-        when(trainingTypeDao.findByName(YOGA_TYPE)).thenReturn(Optional.of(new TrainingType(PROFILE_ID, YOGA_TYPE)));
+        when(trainingTypeDao.existsByType(YOGA_TYPE)).thenReturn(true);
+        when(trainerDao.findByUsername(trainer.getUser().getUsername())).thenReturn(Optional.of(trainer));
         when(trainerDao.findById(PROFILE_ID)).thenReturn(Optional.of(trainer));
         when(trainerDao.findAll()).thenReturn(List.of(trainer));
 
@@ -123,8 +111,24 @@ class TrainerServiceTest {
         assertSame(trainer, selected);
         assertEquals(List.of(trainer), results);
         verify(trainerDao).update(trainer);
-        verify(trainerDao, times(EXPECTED_PROFILE_LOOKUP_COUNT)).findById(PROFILE_ID);
+        verify(trainerDao).findByUsername(trainer.getUser().getUsername());
+        verify(trainerDao).findById(PROFILE_ID);
         verify(trainerDao, atLeastOnce()).findAll();
+    }
+
+    @Test
+    void updateByUsernameChangesNameAndStatusButPreservesSpecialization() {
+        Trainer existing = trainerWithId(PROFILE_ID, FIRST_NAME, LAST_NAME);
+        Trainer update = new Trainer(null, FIRST_NAME, LAST_NAME, USERNAME, null, false, null);
+        TrainingType specialization = existing.getSpecialization();
+        when(trainerDao.findByUsername(USERNAME)).thenReturn(Optional.of(existing));
+
+        Trainer result = trainerService.updateByUsername(USERNAME, update);
+
+        assertSame(existing, result);
+        assertFalse(existing.getUser().isActive());
+        assertSame(specialization, existing.getSpecialization());
+        verify(trainerDao).update(existing);
     }
 
     @Test
@@ -140,16 +144,12 @@ class TrainerServiceTest {
 
     @Test
     void throwsExceptionWhenSpecializationDoesNotExistInDatabase() {
-        when(trainingTypeDao.findByName(UNKNOWN_TYPE_NAME)).thenReturn(Optional.empty());
-        when(trainingTypeDao.findById(MISSING_TYPE_ID)).thenReturn(Optional.empty());
+        when(trainingTypeDao.existsByType(MISSING_TYPE_NAME)).thenReturn(false);
 
-        Trainer unknownByName = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, new TrainingType(UNKNOWN_TYPE_NAME));
-        Trainer unknownById = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, new TrainingType(MISSING_TYPE_ID, null));
+        Trainer unknownByType = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, MISSING_TYPE_NAME);
 
         assertThrows(IllegalArgumentException.class,
-                () -> trainerService.create(unknownByName));
-        assertThrows(IllegalArgumentException.class,
-                () -> trainerService.create(unknownById));
+                () -> trainerService.create(unknownByType));
     }
 
     @Test
@@ -161,45 +161,6 @@ class TrainerServiceTest {
         assertTrue(results.isEmpty());
         verify(trainerDao).findAll();
     }
-
-    @Test
-    void changePasswordSuccessfullyWhenOldPasswordMatches() {
-        Trainer trainer = trainerWithId(PROFILE_ID, PASSWORD_CHANGE_FIRST_NAME, PASSWORD_CHANGE_LAST_NAME);
-        trainer.getUser().setPassword(OLD_PASSWORD);
-        when(trainerDao.findByUsername(PASSWORD_CHANGE_USERNAME)).thenReturn(Optional.of(trainer));
-
-        boolean result = trainerService.changePassword(PASSWORD_CHANGE_USERNAME, OLD_PASSWORD, NEW_PASSWORD);
-
-        assertTrue(result);
-        assertEquals(NEW_PASSWORD, trainer.getUser().getPassword());
-        verify(trainerDao).update(trainer);
-    }
-
-    @Test
-    void changePasswordFailsWhenOldPasswordMismatch() {
-        Trainer trainer = trainerWithId(PROFILE_ID, PASSWORD_CHANGE_FIRST_NAME, PASSWORD_CHANGE_LAST_NAME);
-        trainer.getUser().setPassword(OLD_PASSWORD);
-        when(trainerDao.findByUsername(PASSWORD_CHANGE_USERNAME)).thenReturn(Optional.of(trainer));
-
-        assertThrows(AuthenticationException.class, () ->
-                trainerService.changePassword(PASSWORD_CHANGE_USERNAME, WRONG_PASSWORD, NEW_PASSWORD));
-    }
-
-    @Test
-    void activateDeactivateTogglesActiveStatus() {
-        Trainer trainer = trainerWithId(PROFILE_ID, ACTIVE_FIRST_NAME, ACTIVE_LAST_NAME);
-        trainer.getUser().setActive(true);
-        when(trainerDao.findByUsername(ACTIVE_USERNAME)).thenReturn(Optional.of(trainer));
-
-        boolean deactivated = trainerService.activateDeactivate(ACTIVE_USERNAME, false);
-
-        assertTrue(deactivated);
-        assertFalse(trainer.getUser().isActive());
-
-        assertThrows(IllegalStateException.class,
-                () -> trainerService.activateDeactivate(ACTIVE_USERNAME, false));
-    }
-
 
     @Test
     void getUnassignedTrainersForTraineeDelegatesToDao() {
@@ -215,8 +176,8 @@ class TrainerServiceTest {
 
     @Test
     void validationRejectsNullOrBlankFields() {
-        Trainer withoutFirstName = new Trainer(null, EMPTY_NAME, LAST_NAME, null, null, true, new TrainingType(YOGA_TYPE));
-        Trainer withoutLastName = new Trainer(null, FIRST_NAME, EMPTY_NAME, null, null, true, new TrainingType(YOGA_TYPE));
+        Trainer withoutFirstName = new Trainer(null, EMPTY_NAME, LAST_NAME, null, null, true, YOGA_TYPE);
+        Trainer withoutLastName = new Trainer(null, FIRST_NAME, EMPTY_NAME, null, null, true, YOGA_TYPE);
         Trainer withoutSpecialization = new Trainer(null, FIRST_NAME, LAST_NAME, null, null, true, null);
 
         assertThrows(ValidationException.class,
@@ -230,8 +191,7 @@ class TrainerServiceTest {
     }
 
     private void mockDefaultCreation() {
-        when(trainingTypeDao.findByName(YOGA_TYPE))
-                .thenReturn(Optional.of(new TrainingType(PROFILE_ID, YOGA_TYPE)));
+        when(trainingTypeDao.existsByType(YOGA_TYPE)).thenReturn(true);
         when(trainerDao.create(any(Trainer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -241,6 +201,6 @@ class TrainerServiceTest {
     }
 
     private Trainer trainerWithId(Long id, String firstName, String lastName) {
-        return new Trainer(id, firstName, lastName, firstName + "." + lastName, DEFAULT_PASSWORD, true, new TrainingType(YOGA_TYPE));
+        return new Trainer(id, firstName, lastName, firstName + "." + lastName, DEFAULT_PASSWORD, true, YOGA_TYPE);
     }
 }
