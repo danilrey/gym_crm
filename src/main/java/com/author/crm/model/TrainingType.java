@@ -4,6 +4,7 @@ import java.util.Objects;
 
 public class TrainingType {
     private Long id;
+
     private String trainingTypeName;
 
     public TrainingType() {

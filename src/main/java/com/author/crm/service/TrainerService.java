@@ -9,7 +9,19 @@ public interface TrainerService {
 
     Trainer update(Trainer trainer);
 
+    Trainer updateByUsername(String username, Trainer trainer);
+
     Trainer select(Long id);
 
+    Trainer selectByUsername(String username);
+
+    Trainer getExistingTrainer(Trainer reference);
+
     List<Trainer> selectAll();
+
+    boolean changePassword(String username, String oldPassword, String newPassword);
+
+    boolean activateDeactivate(String username, boolean active);
+
+    List<Trainer> getUnassignedTrainersForTrainee(String traineeUsername);
 }

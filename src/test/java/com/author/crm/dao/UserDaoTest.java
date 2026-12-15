@@ -1,0 +1,177 @@
+package com.author.crm.dao;
+
+import com.author.crm.infrastructure.dao.UserDaoImpl;
+import com.author.crm.infrastructure.entity.UserEntity;
+import com.author.crm.model.User;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.query.Query;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class UserDaoTest {
+    private static final String FIRST_NAME = "Test";
+    private static final String LAST_NAME = "User";
+    private static final String USERNAME = "Test.User";
+    private static final String PASSWORD = "secret";
+    private static final String MERGED_FIRST_NAME = "Merged";
+    private static final String USERNAME_PARAMETER = "username";
+    private static final String TRAINEE_QUERY_FRAGMENT = "FROM Trainee trainee";
+    private static final String TRAINER_QUERY_FRAGMENT = "FROM Trainer trainer";
+    private static final long USER_ID = 1L;
+    private static final long MISSING_USER_ID = 2L;
+    private static final long MATCHING_USER_COUNT = 1L;
+    private static final long ZERO_USER_COUNT = 0L;
+
+    @Mock
+    private SessionFactory sessionFactory;
+    @Mock
+    private Session session;
+    @Mock
+    private Query<UserEntity> query;
+    @Mock
+    private Query<Long> countQuery;
+
+    @InjectMocks
+    private UserDaoImpl dao;
+
+    @Test
+    void persistsNewUser() {
+        User user = new User(FIRST_NAME, LAST_NAME, USERNAME, PASSWORD, true);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        doAnswer(invocation -> {
+            UserEntity entity = invocation.getArgument(0);
+            entity.setId(USER_ID);
+            return null;
+        }).when(session).persist(any(UserEntity.class));
+
+        User created = dao.create(user);
+
+        ArgumentCaptor<UserEntity> persisted = ArgumentCaptor.forClass(UserEntity.class);
+        verify(session).persist(persisted.capture());
+        assertSame(user, created);
+        assertEquals(USER_ID, created.getId());
+        assertEquals(FIRST_NAME, persisted.getValue().getFirstName());
+        assertEquals(LAST_NAME, persisted.getValue().getLastName());
+        assertEquals(USERNAME, persisted.getValue().getUsername());
+        assertEquals(PASSWORD, persisted.getValue().getPassword());
+        assertTrue(persisted.getValue().getActive());
+    }
+
+    @Test
+    void findsUserById() {
+        UserEntity entity = storedUser();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.find(UserEntity.class, USER_ID)).thenReturn(entity);
+
+        Optional<User> result = dao.findById(USER_ID);
+        Optional<User> missing = dao.findById(MISSING_USER_ID);
+        Optional<User> noInput = dao.findById(null);
+
+        assertEquals(USERNAME, result.orElseThrow().getUsername());
+        assertTrue(missing.isEmpty());
+        assertTrue(noInput.isEmpty());
+    }
+
+    @Test
+    void findByUsernameBindsParameter() {
+        UserEntity entity = storedUser();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(UserEntity.class))).thenReturn(query);
+        when(query.setParameter(USERNAME_PARAMETER, USERNAME)).thenReturn(query);
+        when(query.uniqueResultOptional())
+                .thenReturn(Optional.of(entity))
+                .thenReturn(Optional.empty());
+
+        Optional<User> result = dao.findByUsername(USERNAME);
+        Optional<User> missing = dao.findByUsername(USERNAME);
+        Optional<User> noInput = dao.findByUsername(null);
+
+        assertEquals(USERNAME, result.orElseThrow().getUsername());
+        assertTrue(missing.isEmpty());
+        assertTrue(noInput.isEmpty());
+    }
+
+    @Test
+    void returnsQueryResults() {
+        UserEntity entity = storedUser();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(UserEntity.class))).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of(entity));
+
+        List<User> results = dao.findAll();
+
+        assertEquals(List.of(USERNAME), results.stream().map(User::getUsername).toList());
+    }
+
+    @Test
+    void returnsMappedMergedUser() {
+        User user = new User(USER_ID, FIRST_NAME, LAST_NAME, USERNAME, PASSWORD, false);
+        UserEntity merged = storedUser();
+        merged.setFirstName(MERGED_FIRST_NAME);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.merge(any(UserEntity.class))).thenReturn(merged);
+
+        User result = dao.update(user);
+
+        ArgumentCaptor<UserEntity> sentForMerge = ArgumentCaptor.forClass(UserEntity.class);
+        verify(session).merge(sentForMerge.capture());
+        assertEquals(USER_ID, sentForMerge.getValue().getId());
+        assertEquals(FIRST_NAME, sentForMerge.getValue().getFirstName());
+        assertFalse(sentForMerge.getValue().getActive());
+        assertEquals(MERGED_FIRST_NAME, result.getFirstName());
+        assertEquals(USERNAME, result.getUsername());
+    }
+
+    @Test
+    void checksWhetherUsernameExists() {
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(Long.class))).thenReturn(countQuery);
+        when(countQuery.setParameter(USERNAME_PARAMETER, USERNAME)).thenReturn(countQuery);
+        when(countQuery.getSingleResult()).thenReturn(MATCHING_USER_COUNT, ZERO_USER_COUNT);
+
+        boolean exists = dao.existsByUsername(USERNAME);
+        boolean missing = dao.existsByUsername(USERNAME);
+        boolean nullExists = dao.existsByUsername(null);
+
+        assertTrue(exists);
+        assertFalse(missing);
+        assertFalse(nullExists);
+    }
+
+    @Test
+    void looksUpUsersWithTheRequestedProfileType() {
+        UserEntity user = storedUser();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(UserEntity.class))).thenReturn(query);
+        when(query.setParameter(USERNAME_PARAMETER, USERNAME)).thenReturn(query);
+        when(query.uniqueResultOptional()).thenReturn(Optional.of(user));
+
+        Optional<User> traineeUser = dao.findTraineeUserByUsername(USERNAME);
+        Optional<User> trainerUser = dao.findTrainerUserByUsername(USERNAME);
+
+        verify(session).createQuery(contains(TRAINEE_QUERY_FRAGMENT), eq(UserEntity.class));
+        verify(session).createQuery(contains(TRAINER_QUERY_FRAGMENT), eq(UserEntity.class));
+        assertEquals(USERNAME, traineeUser.orElseThrow().getUsername());
+        assertEquals(USERNAME, trainerUser.orElseThrow().getUsername());
+    }
+
+    private static UserEntity storedUser() {
+        UserEntity entity = new UserEntity();
+        entity.setId(USER_ID);
+        entity.setUsername(USERNAME);
+        return entity;
+    }
+}

@@ -2,6 +2,7 @@ package com.author.crm;
 
 import com.author.crm.config.AppConfig;
 import com.author.crm.facade.Facade;
+import com.author.crm.model.Credentials;
 import com.author.crm.model.Trainee;
 import com.author.crm.model.Trainer;
 import com.author.crm.model.Training;
@@ -13,6 +14,20 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import java.time.LocalDate;
 
 public class Main {
+    private static final String DEMO_TRAINER_FIRST_NAME = "Ann";
+    private static final String DEMO_TRAINER_LAST_NAME = "Lourine";
+    private static final String DEMO_TRAINEE_FIRST_NAME = "Mike";
+    private static final String DEMO_TEMPORARY_TRAINEE_FIRST_NAME = "John";
+    private static final String DEMO_LAST_NAME = "Smith";
+    private static final String DEMO_TEMPORARY_TRAINEE_LAST_NAME = "Stinger";
+    private static final String DEMO_TRAINING_TYPE = "Fitness";
+    private static final String DEMO_TRAINING_NAME = "Fitness Session";
+    private static final String DEMO_TRAINEE_ADDRESS = "Main Street";
+    private static final String DEMO_TEMPORARY_TRAINEE_ADDRESS = "Second Street";
+    private static final String DEMO_UPDATED_TRAINEE_ADDRESS = "Updated Main Street";
+    private static final LocalDate DEMO_TRAINEE_BIRTH_DATE = LocalDate.of(1998, 6, 15);
+    private static final LocalDate DEMO_TEMPORARY_TRAINEE_BIRTH_DATE = LocalDate.of(2000, 3, 10);
+    private static final int DEMO_TRAINING_DURATION_MINUTES = 60;
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args) {
@@ -21,82 +36,42 @@ public class Main {
 
             LOG.info("Gym CRM started");
             runDemo(facade);
-            printStartupSummary(facade);
         }
     }
 
     private static void runDemo(Facade facade) {
         Trainer trainer = facade.createTrainer(
-                new Trainer(null, "Ann", "Lourine", null, null, true, new TrainingType("Functional Training"))
+                new Trainer(null, DEMO_TRAINER_FIRST_NAME, DEMO_TRAINER_LAST_NAME, null, null, true,
+                        new TrainingType(DEMO_TRAINING_TYPE))
         );
         Trainee firstTrainee = facade.createTrainee(
-                new Trainee(null, "Mike", "Smith", null, null, true,
-                        LocalDate.of(1998, 6, 15), "Main Street")
+                new Trainee(null, DEMO_TRAINEE_FIRST_NAME, DEMO_LAST_NAME, null, null, true,
+                        DEMO_TRAINEE_BIRTH_DATE, DEMO_TRAINEE_ADDRESS)
         );
         Trainee temporaryTrainee = facade.createTrainee(
-                new Trainee(null, "John", "Stinger", null, null, true,
-                        LocalDate.of(2000, 3, 10), "Second Street")
+                new Trainee(null, DEMO_TEMPORARY_TRAINEE_FIRST_NAME, DEMO_TEMPORARY_TRAINEE_LAST_NAME, null, null, true,
+                        DEMO_TEMPORARY_TRAINEE_BIRTH_DATE, DEMO_TEMPORARY_TRAINEE_ADDRESS)
         );
 
-        firstTrainee.setAddress("Updated Main Street");
-        facade.updateTrainee(firstTrainee);
+        firstTrainee.setAddress(DEMO_UPDATED_TRAINEE_ADDRESS);
+        facade.updateTrainee(new Credentials(firstTrainee.getUser().getUsername(), firstTrainee.getUser().getPassword()), firstTrainee);
 
-        Training training = facade.createTraining(
+        Training training = facade.addTraining(
+                new Credentials(trainer.getUser().getUsername(), trainer.getUser().getPassword()),
                 new Training(null, firstTrainee.getId(), trainer.getId(),
-                        "Functional Training Session", new TrainingType("FUNCTIONAL"),
-                        LocalDate.now(), 60)
+                        DEMO_TRAINING_NAME, new TrainingType(DEMO_TRAINING_TYPE),
+                        LocalDate.now(), DEMO_TRAINING_DURATION_MINUTES)
         );
 
         LOG.info(
                 "Created trainer {}, trainee {}, and training {}.",
-                trainer.getUsername(),
-                facade.selectTraineeProfile(firstTrainee.getId()).getUsername(),
-                facade.selectTrainingProfile(training.getId()).getName()
+                trainer.getUser().getUsername(),
+                firstTrainee.getUser().getUsername(),
+                training.getName()
         );
 
-        facade.deleteTrainee(temporaryTrainee.getId());
+        facade.deleteTrainee(new Credentials(temporaryTrainee.getUser().getUsername(), temporaryTrainee.getUser().getPassword()));
         LOG.info("Deleted temporary trainee with id {}.", temporaryTrainee.getId());
     }
 
-    private static void printStartupSummary(Facade facade) {
-        LOG.info("Trainees:");
-        for (Trainee trainee : facade.trainees().selectAll()) {
-            LOG.info(
-                    "   #{} {} {}, username={}, active={}, address={}",
-                    trainee.getId(),
-                    trainee.getFirstName(),
-                    trainee.getLastName(),
-                    trainee.getUsername(),
-                    trainee.isActive(),
-                    trainee.getAddress()
-            );
-        }
-
-        LOG.info("Trainers:");
-        for (Trainer trainer : facade.trainers().selectAll()) {
-            LOG.info(
-                    "   #{} {} {}, username={}, active={}, specialization={}",
-                    trainer.getId(),
-                    trainer.getFirstName(),
-                    trainer.getLastName(),
-                    trainer.getUsername(),
-                    trainer.isActive(),
-                    trainer.getSpecialization()
-            );
-        }
-
-        LOG.info("Trainings:");
-        for (Training training : facade.trainings().selectAll()) {
-            LOG.info(
-                    "   #{} {}, type={}, date={}, duration={} minutes, traineeId={}, trainerId={}",
-                    training.getId(),
-                    training.getName(),
-                    training.getType(),
-                    training.getDate(),
-                    training.getDuration(),
-                    training.getTraineeId(),
-                    training.getTrainerId()
-            );
-        }
-    }
 }

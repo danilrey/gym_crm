@@ -1,102 +1,165 @@
 package com.author.crm.dao;
 
-import com.author.crm.dao.impl.TraineeDaoImpl;
+import com.author.crm.infrastructure.dao.TraineeDaoImpl;
+import com.author.crm.infrastructure.entity.TraineeEntity;
+import com.author.crm.infrastructure.entity.UserEntity;
 import com.author.crm.model.Trainee;
-import org.junit.jupiter.api.BeforeEach;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.query.Query;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class TraineeDaoTest {
+    private static final String USERNAME_PARAMETER = "username";
+    private static final String USERNAME = "Test.User";
+    private static final String ADDRESS = "Main Street";
+    private static final String UPDATED_FIRST_NAME = "Updated";
+    private static final String UPDATED_ADDRESS = "New address";
+    private static final long TRAINEE_ID = 1L;
+    private static final long MISSING_TRAINEE_ID = 2L;
+
+    @Mock
+    private SessionFactory sessionFactory;
+    @Mock
+    private Session session;
+    @Mock
+    private Query<TraineeEntity> query;
+
+    @InjectMocks
     private TraineeDaoImpl dao;
-    private Map<Long, Trainee> storage;
 
-    @BeforeEach
-    void setUp() {
-        dao = new TraineeDaoImpl();
-        storage = spy(new HashMap<>());
+    @Test
+    void persistsNewTrainee() {
+        Trainee trainee = new Trainee();
+        trainee.getUser().setUsername(USERNAME);
+        trainee.setAddress(ADDRESS);
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
 
-        dao.setStorage(storage);
+        Trainee created = dao.create(trainee);
+
+        ArgumentCaptor<TraineeEntity> persisted = ArgumentCaptor.forClass(TraineeEntity.class);
+        verify(session).persist(persisted.capture());
+        assertEquals(USERNAME, persisted.getValue().getUser().getUsername());
+        assertEquals(ADDRESS, persisted.getValue().getAddress());
+        assertEquals(USERNAME, created.getUser().getUsername());
+        assertEquals(ADDRESS, created.getAddress());
     }
 
     @Test
-    void createsTraineeWithGeneratedIdAndFindsIt() {
-        Trainee trainee = trainee(null, "John");
+    void findsTraineeById() {
+        TraineeEntity entity = storedTrainee();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(TraineeEntity.class))).thenReturn(query);
+        when(query.setParameter(anyString(), any())).thenReturn(query);
+        when(query.uniqueResultOptional())
+                .thenReturn(Optional.of(entity))
+                .thenReturn(Optional.of(entity))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.empty());
 
-        assertSame(trainee, dao.create(trainee));
-        assertEquals(1L, trainee.getId());
-        assertSame(trainee, dao.findById(1L).orElseThrow());
-        assertEquals(List.of(trainee), dao.findAll());
+        Optional<Trainee> result = dao.findById(TRAINEE_ID);
+        Optional<Trainee> missing = dao.findById(MISSING_TRAINEE_ID);
+        Optional<Trainee> noInput = dao.findById(null);
+
+        assertEquals(USERNAME, result.orElseThrow().getUser().getUsername());
+        assertTrue(missing.isEmpty());
+        assertTrue(noInput.isEmpty());
     }
 
     @Test
-    void continuesIdsAfterExistingStorageEntries() {
-        storage = spy(new HashMap<>());
-        storage.put(7L, trainee(7L, "Existing"));
-        dao.setStorage(storage);
+    void findByUsernameBindsParameter() {
+        TraineeEntity entity = storedTrainee();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(TraineeEntity.class))).thenReturn(query);
+        when(query.setParameter(anyString(), any())).thenReturn(query);
+        when(query.uniqueResultOptional())
+                .thenReturn(Optional.of(entity))
+                .thenReturn(Optional.of(entity))
+                .thenReturn(Optional.empty());
 
-        Trainee created = dao.create(trainee(null, "New"));
+        Optional<Trainee> result = dao.findByUsername(USERNAME);
+        Optional<Trainee> missing = dao.findByUsername(USERNAME);
+        Optional<Trainee> noInput = dao.findByUsername(null);
 
-        assertEquals(8L, created.getId());
+        assertEquals(USERNAME, result.orElseThrow().getUser().getUsername());
+        assertTrue(missing.isEmpty());
+        assertTrue(noInput.isEmpty());
+        verify(query, atLeastOnce()).setParameter(USERNAME_PARAMETER, USERNAME);
     }
 
     @Test
-    void preservesExplicitIdAndUpdatesExistingTrainee() {
-        Trainee original = trainee(3L, "Original");
-        dao.create(original);
-        Trainee replacement = trainee(3L, "Updated");
+    void updatesManagedTrainee() {
+        Trainee changes = new Trainee(TRAINEE_ID);
+        changes.getUser().setFirstName(UPDATED_FIRST_NAME);
+        changes.setAddress(UPDATED_ADDRESS);
+        TraineeEntity stored = storedTrainee();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.getReference(TraineeEntity.class, TRAINEE_ID)).thenReturn(stored);
 
-        assertTrue(dao.update(replacement));
-        assertSame(replacement, dao.findById(3L).orElseThrow());
+        dao.update(changes);
+
+        assertEquals(UPDATED_FIRST_NAME, stored.getUser().getFirstName());
+        assertEquals(UPDATED_ADDRESS, stored.getAddress());
+        verify(session).getReference(TraineeEntity.class, TRAINEE_ID);
     }
 
     @Test
-    void rejectsUpdateForMissingTrainee() {
-        assertFalse(dao.update(trainee(99L, "Missing")));
+    void returnsQueryResults() {
+        TraineeEntity entity = storedTrainee();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(TraineeEntity.class))).thenReturn(query);
+        when(query.getResultList()).thenReturn(List.of(entity));
+
+        List<Trainee> results = dao.findAll();
+
+        assertEquals(List.of(USERNAME), results.stream().map(t -> t.getUser().getUsername()).toList());
     }
 
     @Test
-    void deletesTraineeAndReturnsFalseForUnknownId() {
-        Trainee trainee = dao.create(trainee(null, "John"));
+    void removesManagedTraineeByUsername() {
+        TraineeEntity trainee = storedTrainee();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(anyString(), eq(TraineeEntity.class))).thenReturn(query);
+        when(query.setParameter(USERNAME_PARAMETER, USERNAME)).thenReturn(query);
+        when(query.uniqueResultOptional()).thenReturn(Optional.of(trainee));
 
-        assertTrue(dao.deleteById(trainee.getId()));
+        assertTrue(dao.deleteByUsername(USERNAME));
 
-        verify(storage).remove(trainee.getId());
-        assertTrue(dao.findById(trainee.getId()).isEmpty());
-        assertFalse(dao.deleteById(999L));
-        assertTrue(dao.findById(999L).isEmpty());
-        assertTrue(dao.findAll().isEmpty());
+        verify(session).remove(trainee);
     }
 
     @Test
-    void findAllReturnsCopyOfStorageValues() {
-        Trainee trainee = dao.create(trainee(null, "John"));
+    void skipsDeletionWhenIdIsMissing() {
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
 
-        List<Trainee> result = dao.findAll();
-        result.clear();
+        boolean nullDeleted = dao.deleteById(null);
+        boolean missingDeleted = dao.deleteById(MISSING_TRAINEE_ID);
 
-        assertSame(trainee, dao.findById(trainee.getId()).orElseThrow());
+        assertFalse(nullDeleted);
+        assertFalse(missingDeleted);
+        verify(session, never()).remove(any());
     }
 
-    @Test
-    void rejectsOperationsThatRequireUninitializedStorage() {
-        TraineeDaoImpl uninitializedDao = new TraineeDaoImpl();
+    private static TraineeEntity storedTrainee() {
+        UserEntity user = new UserEntity();
+        TraineeEntity entity = new TraineeEntity();
 
-        assertThrows(IllegalStateException.class, () -> uninitializedDao.create(trainee(null, "John")));
-        assertThrows(IllegalStateException.class, () -> uninitializedDao.update(trainee(1L, "John")));
-        assertThrows(IllegalStateException.class, () -> uninitializedDao.findById(1L));
-        assertThrows(IllegalStateException.class, uninitializedDao::findAll);
-    }
+        user.setUsername(USERNAME);
+        entity.setUser(user);
 
-    private Trainee trainee(Long id, String firstName) {
-        return new Trainee(id, firstName, "Smith", firstName + ".Smith", "password", true,
-                LocalDate.of(1990, 1, 1), "Address");
+        return entity;
     }
 }
