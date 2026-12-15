@@ -1,8 +1,10 @@
-package com.author.crm.infrastructure.dao;
+package com.author.crm.infrastructure.persistence.dao;
 
-import com.author.crm.dao.UserDao;
-import com.author.crm.infrastructure.entity.UserEntity;
-import com.author.crm.model.User;
+import com.author.crm.infrastructure.persistence.mapper.PersistenceMapper;
+
+import com.author.crm.domain.dao.UserDao;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.domain.model.User;
 import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,16 +64,12 @@ public class UserDaoImpl implements UserDao {
 
     @Override
     public User update(User user) {
-        LOG.debug("Merging user: {}", user.getUsername());
+        LOG.debug("Updating user: {}", user.getUsername());
 
-        UserEntity entity = new UserEntity();
+        UserEntity existing = sessionFactory.getCurrentSession().getReference(UserEntity.class, user.getId());
+        PersistenceMapper.copyUser(user, existing);
 
-        entity.setId(user.getId());
-        PersistenceMapper.copyUser(user, entity);
-
-        UserEntity userEntity = sessionFactory.getCurrentSession().merge(entity);
-
-        return PersistenceMapper.toUser(userEntity);
+        return PersistenceMapper.toUser(existing);
     }
 
     @Override

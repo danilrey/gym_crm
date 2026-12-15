@@ -1,25 +1,25 @@
-package com.author.crm.infrastructure.dao;
+package com.author.crm.infrastructure.persistence.mapper;
 
-import com.author.crm.infrastructure.entity.TraineeEntity;
-import com.author.crm.infrastructure.entity.TrainerEntity;
-import com.author.crm.infrastructure.entity.TrainingEntity;
-import com.author.crm.infrastructure.entity.TrainingTypeEntity;
-import com.author.crm.infrastructure.entity.UserEntity;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.Training;
-import com.author.crm.model.TrainingType;
-import com.author.crm.model.User;
+import com.author.crm.infrastructure.persistence.entity.TraineeEntity;
+import com.author.crm.infrastructure.persistence.entity.TrainerEntity;
+import com.author.crm.infrastructure.persistence.entity.TrainingEntity;
+import com.author.crm.infrastructure.persistence.entity.TrainingTypeEntity;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.domain.model.Trainee;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.Training;
+import com.author.crm.domain.model.TrainingType;
+import com.author.crm.domain.model.User;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 
-final class PersistenceMapper {
+public final class PersistenceMapper {
     private PersistenceMapper() {
     }
 
-    static User toUser(UserEntity entity) {
+    public static User toUser(UserEntity entity) {
         if (entity == null) {
             return null;
         }
@@ -34,7 +34,7 @@ final class PersistenceMapper {
         );
     }
 
-    static void copyUser(User source, UserEntity target) {
+    public static void copyUser(User source, UserEntity target) {
         target.setFirstName(source.getFirstName());
         target.setLastName(source.getLastName());
         target.setUsername(source.getUsername());
@@ -42,15 +42,15 @@ final class PersistenceMapper {
         target.setActive(source.isActive());
     }
 
-    static TrainingType toType(TrainingTypeEntity entity) {
+    public static TrainingType toType(TrainingTypeEntity entity) {
         if (entity == null) {
             return null;
         }
 
-        return new TrainingType(entity.getId(), entity.getTrainingTypeName());
+        return entity.getTrainingTypeName();
     }
 
-    static Trainee toTraineeProfile(TraineeEntity entity) {
+    public static Trainee toTraineeProfile(TraineeEntity entity) {
         if (entity == null) {
             return null;
         }
@@ -60,29 +60,24 @@ final class PersistenceMapper {
                 .map(PersistenceMapper::toTrainerReference)
                 .collect(Collectors.toCollection(LinkedHashSet::new)));
 
-        List<Training> trainings = entity.getTrainings().stream()
-                .map(PersistenceMapper::toTraining).toList();
-
-        profile.setTrainings(new ArrayList<>(trainings));
-
         return profile;
     }
 
-    static Trainer toTrainerProfile(TrainerEntity entity) {
+    public static Trainer toTrainerProfile(TrainerEntity entity) {
         if (entity == null) {
             return null;
         }
         Trainer profile = toTrainerReference(entity);
-        List<Trainee> trainees = entity.getTrainees().stream().map(PersistenceMapper::toTraineeReference).toList();
-        List<Training> trainings = entity.getTrainings().stream().map(PersistenceMapper::toTraining).toList();
+        List<Trainee> trainees = entity.getTrainees().stream()
+                .map(PersistenceMapper::toTraineeReference)
+                .toList();
 
         profile.setTrainees(new ArrayList<>(trainees));
-        profile.setTrainings(new ArrayList<>(trainings));
 
         return profile;
     }
 
-    static Training toTraining(TrainingEntity entity) {
+    public static Training toTraining(TrainingEntity entity) {
         if (entity == null) {
             return null;
         }
@@ -111,7 +106,7 @@ final class PersistenceMapper {
         );
     }
 
-    static Trainer toTrainerReference(TrainerEntity entity) {
+    public static Trainer toTrainerReference(TrainerEntity entity) {
         if (entity == null) {
             return null;
         }

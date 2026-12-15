@@ -1,4 +1,4 @@
-package com.author.crm.config;
+package com.author.crm.infrastructure.config;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -9,6 +9,7 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import org.springframework.orm.jpa.hibernate.HibernateTransactionManager;
 import org.springframework.orm.jpa.hibernate.LocalSessionFactoryBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -18,7 +19,7 @@ import javax.sql.DataSource;
 import java.util.Properties;
 
 @Configuration
-@ComponentScan(basePackages = "com.author.crm")
+@ComponentScan(basePackages = {"com.author.crm.infrastructure", "com.author.crm.application"})
 @PropertySource("classpath:application.properties")
 @EnableTransactionManagement
 public class AppConfig {
@@ -26,6 +27,11 @@ public class AppConfig {
     @Bean
     public static PropertySourcesPlaceholderConfigurer properties() {
         return new PropertySourcesPlaceholderConfigurer();
+    }
+
+    @Bean
+    public static PersistenceExceptionTranslationPostProcessor exceptionTranslation() {
+        return new PersistenceExceptionTranslationPostProcessor();
     }
 
     @Bean
@@ -53,13 +59,14 @@ public class AppConfig {
             @Value("${hibernate.hbm2ddl.auto:create-drop}") String hbm2ddl) {
         LocalSessionFactoryBean sessionFactory = new LocalSessionFactoryBean();
         sessionFactory.setDataSource(dataSource);
-        sessionFactory.setPackagesToScan("com.author.crm.infrastructure.entity");
+        sessionFactory.setPackagesToScan("com.author.crm.infrastructure.persistence.entity");
 
         Properties hibernateProperties = new Properties();
         hibernateProperties.put("hibernate.dialect", dialect);
         hibernateProperties.put("hibernate.show_sql", showSql);
         hibernateProperties.put("hibernate.format_sql", formatSql);
         hibernateProperties.put("hibernate.hbm2ddl.auto", hbm2ddl);
+        hibernateProperties.put("jakarta.persistence.validation.mode", "none");
 
         sessionFactory.setHibernateProperties(hibernateProperties);
 

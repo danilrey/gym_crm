@@ -1,11 +1,12 @@
-package com.author.crm.infrastructure.dao;
+package com.author.crm.infrastructure.persistence.dao;
 
-import com.author.crm.dao.TraineeDao;
-import com.author.crm.infrastructure.entity.TraineeEntity;
-import com.author.crm.infrastructure.entity.TrainerEntity;
-import com.author.crm.infrastructure.entity.UserEntity;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.User;
+import com.author.crm.domain.dao.TraineeDao;
+import com.author.crm.domain.model.Trainee;
+import com.author.crm.domain.model.User;
+import com.author.crm.infrastructure.persistence.entity.TraineeEntity;
+import com.author.crm.infrastructure.persistence.entity.TrainerEntity;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.infrastructure.persistence.mapper.PersistenceMapper;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
@@ -23,6 +24,14 @@ public class TraineeDaoImpl implements TraineeDao {
     private static final Logger LOG = LoggerFactory.getLogger(TraineeDaoImpl.class);
     private static final String PARAM_USERNAME = "username";
     private static final String PARAM_ID = "id";
+    private static final String FIND_ALL_QUERY = """
+            SELECT DISTINCT tn
+            FROM Trainee tn
+            LEFT JOIN FETCH tn.user u
+            LEFT JOIN FETCH tn.trainers tr
+            LEFT JOIN FETCH tr.user
+            LEFT JOIN FETCH tr.specialization
+            """;
     private static final String FIND_BY_USERNAME_QUERY = """
             SELECT DISTINCT tn
             FROM Trainee tn
@@ -32,47 +41,20 @@ public class TraineeDaoImpl implements TraineeDao {
             LEFT JOIN FETCH tr.specialization
             WHERE u.username = :username
             """;
-    private static final String FIND_WITH_TRAINERS_QUERY = """
+    private static final String FIND_BY_ID_QUERY = """
             SELECT DISTINCT tn
             FROM Trainee tn
-            LEFT JOIN FETCH tn.user
+            LEFT JOIN FETCH tn.user u
             LEFT JOIN FETCH tn.trainers tr
             LEFT JOIN FETCH tr.user
             LEFT JOIN FETCH tr.specialization
             WHERE tn.id = :id
             """;
-    private static final String FIND_WITH_TRAININGS_QUERY = """
-            SELECT DISTINCT tn
+    private static final String FIND_FOR_DELETE_BY_USERNAME_QUERY = """
+            SELECT tn
             FROM Trainee tn
-            LEFT JOIN FETCH tn.user
-            LEFT JOIN FETCH tn.trainings training
-            LEFT JOIN FETCH training.trainee trainingTrainee
-            LEFT JOIN FETCH trainingTrainee.user
-            LEFT JOIN FETCH training.trainer trainingTrainer
-            LEFT JOIN FETCH trainingTrainer.user
-            LEFT JOIN FETCH trainingTrainer.specialization
-            LEFT JOIN FETCH training.type
-            WHERE tn.id = :id
-            """;
-    private static final String FIND_ALL_WITH_TRAINERS_QUERY = """
-            SELECT DISTINCT tn
-            FROM Trainee tn
-            LEFT JOIN FETCH tn.user
-            LEFT JOIN FETCH tn.trainers tr
-            LEFT JOIN FETCH tr.user
-            LEFT JOIN FETCH tr.specialization
-            """;
-    private static final String FIND_ALL_WITH_TRAININGS_QUERY = """
-            SELECT DISTINCT tn
-            FROM Trainee tn
-            LEFT JOIN FETCH tn.user
-            LEFT JOIN FETCH tn.trainings training
-            LEFT JOIN FETCH training.trainee trainingTrainee
-            LEFT JOIN FETCH trainingTrainee.user
-            LEFT JOIN FETCH training.trainer trainingTrainer
-            LEFT JOIN FETCH trainingTrainer.user
-            LEFT JOIN FETCH trainingTrainer.specialization
-            LEFT JOIN FETCH training.type
+            JOIN tn.user u
+            WHERE u.username = :username
             """;
 
     private final SessionFactory sessionFactory;
@@ -115,16 +97,26 @@ public class TraineeDaoImpl implements TraineeDao {
 
     @Override
     public boolean deleteById(Long id) {
+        if (id == null) {
+            return false;
+        }
         TraineeEntity traineeEntity = sessionFactory.getCurrentSession().find(TraineeEntity.class, id);
 
-        return id != null && delete(traineeEntity);
+        return delete(traineeEntity);
     }
 
     @Override
     public boolean deleteByUsername(String username) {
-        TraineeEntity traineeEntity = findEntityByUsername(sessionFactory.getCurrentSession(), username).orElse(null);
+        if (username == null) {
+            return false;
+        }
+        TraineeEntity traineeEntity = sessionFactory.getCurrentSession()
+                .createQuery(FIND_FOR_DELETE_BY_USERNAME_QUERY, TraineeEntity.class)
+                .setParameter(PARAM_USERNAME, username)
+                .uniqueResultOptional()
+                .orElse(null);
 
-        return username != null && delete(traineeEntity);
+        return delete(traineeEntity);
     }
 
     @Override
@@ -132,17 +124,12 @@ public class TraineeDaoImpl implements TraineeDao {
         if (id == null) {
             return Optional.empty();
         }
-        Session session = sessionFactory.getCurrentSession();
-        Optional<TraineeEntity> trainee = session.createQuery(FIND_WITH_TRAINERS_QUERY, TraineeEntity.class)
+
+        return sessionFactory.getCurrentSession()
+                .createQuery(FIND_BY_ID_QUERY, TraineeEntity.class)
                 .setParameter(PARAM_ID, id)
-                .uniqueResultOptional();
-
-        if (trainee.isEmpty()) {
-            return Optional.empty();
-        }
-        loadTrainings(session, id);
-
-        return trainee.map(PersistenceMapper::toTraineeProfile);
+                .uniqueResultOptional()
+                .map(PersistenceMapper::toTraineeProfile);
     }
 
     @Override
@@ -151,25 +138,16 @@ public class TraineeDaoImpl implements TraineeDao {
             return Optional.empty();
         }
 
-        Session session = sessionFactory.getCurrentSession();
-        TraineeEntity entity = findEntityByUsername(session, username).orElse(null);
-
-        if (entity == null) {
-            return Optional.empty();
-        }
-        loadTrainings(session, entity.getId());
-
-        return Optional.of(PersistenceMapper.toTraineeProfile(entity));
+        return findEntityByUsername(sessionFactory.getCurrentSession(), username)
+                .map(PersistenceMapper::toTraineeProfile);
     }
 
     @Override
     public List<Trainee> findAll() {
-        Session session = sessionFactory.getCurrentSession();
-        session.createQuery(FIND_ALL_WITH_TRAINERS_QUERY, TraineeEntity.class).getResultList();
-
-        List<TraineeEntity> traineeEntities = session.createQuery(FIND_ALL_WITH_TRAININGS_QUERY, TraineeEntity.class).getResultList();
-
-        return traineeEntities.stream()
+        return sessionFactory.getCurrentSession()
+                .createQuery(FIND_ALL_QUERY, TraineeEntity.class)
+                .getResultList()
+                .stream()
                 .map(PersistenceMapper::toTraineeProfile)
                 .toList();
     }
@@ -186,12 +164,6 @@ public class TraineeDaoImpl implements TraineeDao {
     private Optional<TraineeEntity> findEntityByUsername(Session session, String username) {
         return session.createQuery(FIND_BY_USERNAME_QUERY, TraineeEntity.class)
                 .setParameter(PARAM_USERNAME, username)
-                .uniqueResultOptional();
-    }
-
-    private void loadTrainings(Session session, Long traineeId) {
-        session.createQuery(FIND_WITH_TRAININGS_QUERY, TraineeEntity.class)
-                .setParameter(PARAM_ID, traineeId)
                 .uniqueResultOptional();
     }
 

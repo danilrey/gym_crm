@@ -1,6 +1,9 @@
-package com.author.crm.infrastructure.entity;
+package com.author.crm.infrastructure.persistence.entity;
 
+import com.author.crm.domain.model.TrainingType;
+import com.author.crm.infrastructure.persistence.converter.TrainingTypeConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -16,14 +19,15 @@ public class TrainingTypeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Convert(converter = TrainingTypeConverter.class)
     @Column(name = "training_type_name", nullable = false, unique = true, updatable = false)
-    private String trainingTypeName;
+    private TrainingType trainingTypeName;
 
     public Long getId() {
         return id;
     }
 
-    public String getTrainingTypeName() {
+    public TrainingType getTrainingTypeName() {
         return trainingTypeName;
     }
 }

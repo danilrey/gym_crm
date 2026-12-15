@@ -1,4 +1,4 @@
-package com.author.crm.infrastructure.entity;
+package com.author.crm.infrastructure.persistence.entity;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
