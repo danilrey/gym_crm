@@ -1,7 +1,7 @@
 package com.author.crm.service;
 
-import com.author.crm.dao.UserDao;
-import com.author.crm.service.impl.UsernameGenerator;
+import com.author.crm.domain.dao.UserDao;
+import com.author.crm.application.service.impl.UsernameGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

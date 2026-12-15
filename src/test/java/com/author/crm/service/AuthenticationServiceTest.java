@@ -1,10 +1,12 @@
 package com.author.crm.service;
 
-import com.author.crm.dao.UserDao;
-import com.author.crm.exception.AuthenticationException;
-import com.author.crm.model.Credentials;
-import com.author.crm.model.User;
-import com.author.crm.service.impl.AuthenticationServiceImpl;
+import com.author.crm.domain.dao.UserDao;
+import com.author.crm.domain.exception.AccessDeniedException;
+import com.author.crm.domain.exception.AuthenticationException;
+import com.author.crm.domain.model.Credentials;
+import com.author.crm.domain.model.User;
+import com.author.crm.application.service.AuthenticationService;
+import com.author.crm.application.service.impl.AuthenticationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -117,5 +119,22 @@ class AuthenticationServiceTest {
 
         assertDoesNotThrow(() -> authService.validateTrainerCredentials(new Credentials(TRAINER_USERNAME, PROFILE_PASSWORD)));
         assertThrows(AuthenticationException.class, () -> authService.validateTrainerCredentials(new Credentials(TRAINER_USERNAME, WRONG_PROFILE_PASSWORD)));
+    }
+
+    @Test
+    void validateRoleCredentialsThrowsAccessDeniedForAuthenticatedUserOfOtherRole() {
+        User trainerUser = new User(TRAINER_FIRST_NAME, PROFILE_LAST_NAME, TRAINER_USERNAME, PROFILE_PASSWORD, true);
+        User traineeUser = new User(TRAINEE_FIRST_NAME, PROFILE_LAST_NAME, TRAINEE_USERNAME, PROFILE_PASSWORD, true);
+        when(userDao.findTraineeUserByUsername(TRAINER_USERNAME)).thenReturn(Optional.empty());
+        when(userDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainerUser));
+        when(userDao.findTrainerUserByUsername(TRAINEE_USERNAME)).thenReturn(Optional.empty());
+        when(userDao.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(traineeUser));
+
+        assertThrows(AccessDeniedException.class,
+                () -> authService.validateTraineeCredentials(new Credentials(TRAINER_USERNAME, PROFILE_PASSWORD)));
+        assertThrows(AccessDeniedException.class,
+                () -> authService.validateTrainerCredentials(new Credentials(TRAINEE_USERNAME, PROFILE_PASSWORD)));
+        assertThrows(AuthenticationException.class,
+                () -> authService.validateTraineeCredentials(new Credentials(TRAINER_USERNAME, WRONG_PROFILE_PASSWORD)));
     }
 }

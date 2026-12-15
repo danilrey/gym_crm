@@ -1,8 +1,8 @@
 package com.author.crm.dao;
 
-import com.author.crm.infrastructure.dao.TrainingTypeDaoImpl;
-import com.author.crm.infrastructure.entity.TrainingTypeEntity;
-import com.author.crm.model.TrainingType;
+import com.author.crm.domain.model.TrainingType;
+import com.author.crm.infrastructure.persistence.dao.TrainingTypeDaoImpl;
+import com.author.crm.infrastructure.persistence.entity.TrainingTypeEntity;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -13,18 +13,21 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TrainingTypeDaoTest {
-    private static final String YOGA_NAME = "Yoga";
-    private static final String NAME_PARAMETER = "name";
-    private static final String LOWERCASE_YOGA_NAME = "yoga";
-    private static final String PADDED_LOWERCASE_YOGA_NAME = " yoga ";
+    private static final TrainingType YOGA_TYPE = TrainingType.YOGA;
+    private static final String TYPE_PARAMETER = "type";
     private static final long TYPE_ID = 1L;
     private static final long MISSING_TYPE_ID = 2L;
 
@@ -34,6 +37,8 @@ class TrainingTypeDaoTest {
     private Session session;
     @Mock
     private Query<TrainingTypeEntity> query;
+    @Mock
+    private Query<Long> countQuery;
 
     @InjectMocks
     private TrainingTypeDaoImpl dao;
@@ -48,46 +53,39 @@ class TrainingTypeDaoTest {
         Optional<TrainingType> missing = dao.findById(MISSING_TYPE_ID);
         Optional<TrainingType> noInput = dao.findById(null);
 
-        assertEquals(new TrainingType(TYPE_ID, YOGA_NAME), result.orElseThrow());
+        assertEquals(YOGA_TYPE, result.orElseThrow());
         assertTrue(missing.isEmpty());
         assertTrue(noInput.isEmpty());
     }
 
     @Test
-    void findByNameBindsParameter() {
-        TrainingTypeEntity entity = storedType();
+    void checksWhetherTrainingTypeExists() {
         when(sessionFactory.getCurrentSession()).thenReturn(session);
-        when(session.createQuery(anyString(), eq(TrainingTypeEntity.class))).thenReturn(query);
-        when(query.setParameter(NAME_PARAMETER, LOWERCASE_YOGA_NAME)).thenReturn(query);
-        when(query.uniqueResultOptional())
-                .thenReturn(Optional.of(entity))
-                .thenReturn(Optional.empty());
+        when(session.createQuery(anyString(), eq(Long.class))).thenReturn(countQuery);
+        when(countQuery.setParameter(TYPE_PARAMETER, YOGA_TYPE)).thenReturn(countQuery);
+        when(countQuery.getSingleResult()).thenReturn(1L, 0L);
 
-        Optional<TrainingType> result = dao.findByName(PADDED_LOWERCASE_YOGA_NAME);
-        Optional<TrainingType> missing = dao.findByName(LOWERCASE_YOGA_NAME);
-        Optional<TrainingType> noInput = dao.findByName(null);
-
-        assertEquals(new TrainingType(TYPE_ID, YOGA_NAME), result.orElseThrow());
-        assertTrue(missing.isEmpty());
-        assertTrue(noInput.isEmpty());
+        assertTrue(dao.existsByType(YOGA_TYPE));
+        assertFalse(dao.existsByType(YOGA_TYPE));
+        assertFalse(dao.existsByType(null));
     }
 
     @Test
-    void returnsQueryResults() {
+    void returnsAllTypesMappedToIds() {
         TrainingTypeEntity entity = storedType();
+        when(entity.getId()).thenReturn(TYPE_ID);
         when(sessionFactory.getCurrentSession()).thenReturn(session);
         when(session.createQuery(anyString(), eq(TrainingTypeEntity.class))).thenReturn(query);
         when(query.getResultList()).thenReturn(List.of(entity));
 
-        List<TrainingType> results = dao.findAll();
+        Map<TrainingType, Long> results = dao.findAllWithIds();
 
-        assertEquals(List.of(new TrainingType(TYPE_ID, YOGA_NAME)), results);
+        assertEquals(Map.of(YOGA_TYPE, TYPE_ID), results);
     }
 
     private static TrainingTypeEntity storedType() {
         TrainingTypeEntity entity = mock(TrainingTypeEntity.class);
-        when(entity.getId()).thenReturn(TYPE_ID);
-        when(entity.getTrainingTypeName()).thenReturn(YOGA_NAME);
+        when(entity.getTrainingTypeName()).thenReturn(YOGA_TYPE);
 
         return entity;
     }
