@@ -1,6 +1,6 @@
-package com.author.crm.dao;
+package com.author.crm.domain.dao;
 
-import com.author.crm.model.User;
+import com.author.crm.domain.model.User;
 
 import java.util.Optional;
 

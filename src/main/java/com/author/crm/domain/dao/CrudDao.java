@@ -1,4 +1,4 @@
-package com.author.crm.dao;
+package com.author.crm.domain.dao;
 
 import java.util.List;
 import java.util.Optional;

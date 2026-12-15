@@ -1,19 +1,18 @@
-package com.author.crm.util;
+package com.author.crm.domain.validation;
 
-import com.author.crm.exception.AuthenticationException;
-import com.author.crm.exception.ValidationException;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.Training;
-import com.author.crm.model.TrainingType;
-import com.author.crm.model.User;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.author.crm.domain.exception.AuthenticationException;
+import com.author.crm.domain.exception.ActiveStatusConflictException;
+import com.author.crm.domain.exception.ValidationException;
+import com.author.crm.domain.model.Trainee;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.Training;
+import com.author.crm.domain.model.TrainingType;
+import com.author.crm.domain.model.User;
 
 import java.util.Objects;
+import java.time.LocalDate;
 
 public final class ValidationUtils {
-    private static final Logger LOG = LoggerFactory.getLogger(ValidationUtils.class);
     private static final String TRAINER_PROFILE_REQUIRED = "Trainer profile cannot be null";
     private static final String TRAINER_FIRST_NAME_REQUIRED = "Trainer first name is required";
     private static final String TRAINER_LAST_NAME_REQUIRED = "Trainer last name is required";
@@ -31,42 +30,41 @@ public final class ValidationUtils {
     private static final String TRAINER_REQUIRED_FOR_TRAINING = "Trainer is required for training";
     private static final String PASSWORD_REQUIRED = "Password cannot be empty";
     private static final String OLD_PASSWORD_MISMATCH_TEMPLATE = "Old password does not match for %s: %s";
-    private static final String PASSWORD_CHANGE_FAILED_LOG_TEMPLATE = "Password change failed for {}: {} (old password mismatch)";
     private static final String STATUS_ALREADY_SET_TEMPLATE = "%s %s is already %s";
-    private static final String STATUS_ALREADY_SET_LOG_TEMPLATE = "{} {} is already in state {}";
     private static final String ACTIVE_STATE = "active";
     private static final String INACTIVE_STATE = "inactive";
+    private static final String INVALID_TRAINING_PERIOD = "Period from must be on or before period to";
     private static final int MINIMUM_TRAINING_DURATION = 0;
 
     private ValidationUtils() {
     }
 
     public static void validateTrainerForCreate(Trainer trainer) {
-        if (trainer == null) {
-            throw new ValidationException(TRAINER_PROFILE_REQUIRED);
-        }
-        User trainerUser = trainer.getUser();
+        validateTrainerNames(trainer);
         TrainingType specialization = trainer.getSpecialization();
 
-        if (isBlank(trainerUser.getFirstName())) {
-            throw new ValidationException(TRAINER_FIRST_NAME_REQUIRED);
-        }
-
-        if (isBlank(trainerUser.getLastName())) {
-            throw new ValidationException(TRAINER_LAST_NAME_REQUIRED);
-        }
-
-        if (specialization == null ||
-                (specialization.getId() == null && isBlank(specialization.getTrainingTypeName()))) {
+        if (specialization == null) {
             throw new ValidationException(TRAINER_SPECIALIZATION_REQUIRED);
         }
     }
 
     public static void validateTrainerForUpdate(Trainer trainer) {
-        validateTrainerForCreate(trainer);
+        validateTrainerNames(trainer);
 
         if (trainer.getId() == null && isBlank(trainer.getUser().getUsername())) {
             throw new ValidationException(TRAINER_ID_OR_USERNAME_REQUIRED);
+        }
+    }
+
+    private static void validateTrainerNames(Trainer trainer) {
+        if (trainer == null) {
+            throw new ValidationException(TRAINER_PROFILE_REQUIRED);
+        }
+        if (isBlank(trainer.getUser().getFirstName())) {
+            throw new ValidationException(TRAINER_FIRST_NAME_REQUIRED);
+        }
+        if (isBlank(trainer.getUser().getLastName())) {
+            throw new ValidationException(TRAINER_LAST_NAME_REQUIRED);
         }
     }
 
@@ -110,11 +108,11 @@ public final class ValidationUtils {
             throw new ValidationException(TRAINING_DURATION_MUST_BE_POSITIVE);
         }
 
-        if (training.getTrainee() == null && training.getTraineeId() == null) {
+        if (training.getTrainee() == null || isBlank(training.getTrainee().getUser().getUsername())) {
             throw new ValidationException(TRAINEE_REQUIRED_FOR_TRAINING);
         }
 
-        if (training.getTrainer() == null && training.getTrainerId() == null) {
+        if (training.getTrainer() == null || isBlank(training.getTrainer().getUser().getUsername())) {
             throw new ValidationException(TRAINER_REQUIRED_FOR_TRAINING);
         }
     }
@@ -127,8 +125,6 @@ public final class ValidationUtils {
 
     public static void validateOldPassword(String username, String profileType, String oldPassword, String currentPassword) {
         if (!Objects.equals(oldPassword, currentPassword)) {
-            LOG.warn(PASSWORD_CHANGE_FAILED_LOG_TEMPLATE, profileType, username);
-
             throw new AuthenticationException(OLD_PASSWORD_MISMATCH_TEMPLATE.formatted(profileType, username));
         }
     }
@@ -136,9 +132,13 @@ public final class ValidationUtils {
     public static void validateActiveStatusChange(String username, String profileType, boolean currentStatus, boolean requestedStatus) {
         if (currentStatus == requestedStatus) {
             String state = requestedStatus ? ACTIVE_STATE : INACTIVE_STATE;
-            LOG.warn(STATUS_ALREADY_SET_LOG_TEMPLATE, profileType, username, state);
+            throw new ActiveStatusConflictException(STATUS_ALREADY_SET_TEMPLATE.formatted(profileType, username, state));
+        }
+    }
 
-            throw new IllegalStateException(STATUS_ALREADY_SET_TEMPLATE.formatted(profileType, username, state));
+    public static void validateTrainingPeriod(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ValidationException(INVALID_TRAINING_PERIOD);
         }
     }
 

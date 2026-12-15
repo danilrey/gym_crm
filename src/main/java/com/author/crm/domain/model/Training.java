@@ -1,4 +1,4 @@
-package com.author.crm.model;
+package com.author.crm.domain.model;
 
 import java.time.LocalDate;
 import java.util.Objects;

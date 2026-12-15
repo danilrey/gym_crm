@@ -1,4 +1,4 @@
-package com.author.crm.exception;
+package com.author.crm.domain.exception;
 
 public class AuthenticationException extends RuntimeException {
     public AuthenticationException(String message) {

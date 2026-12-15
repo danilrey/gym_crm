@@ -1,4 +1,4 @@
-package com.author.crm.model;
+package com.author.crm.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
