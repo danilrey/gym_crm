@@ -1,6 +1,6 @@
-package com.author.crm.service;
+package com.author.crm.application.service;
 
-import com.author.crm.model.Trainer;
+import com.author.crm.domain.model.Trainer;
 
 import java.util.List;
 
@@ -15,13 +15,7 @@ public interface TrainerService {
 
     Trainer selectByUsername(String username);
 
-    Trainer getExistingTrainer(Trainer reference);
-
     List<Trainer> selectAll();
-
-    boolean changePassword(String username, String oldPassword, String newPassword);
-
-    boolean activateDeactivate(String username, boolean active);
 
     List<Trainer> getUnassignedTrainersForTrainee(String traineeUsername);
 }

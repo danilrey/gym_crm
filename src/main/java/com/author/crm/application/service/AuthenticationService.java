@@ -1,6 +1,6 @@
-package com.author.crm.service;
+package com.author.crm.application.service;
 
-import com.author.crm.model.Credentials;
+import com.author.crm.domain.model.Credentials;
 
 public interface AuthenticationService {
     boolean authenticate(Credentials credentials);

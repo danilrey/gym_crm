@@ -1,12 +1,12 @@
 package com.author.crm;
 
-import com.author.crm.config.AppConfig;
-import com.author.crm.facade.Facade;
-import com.author.crm.model.Credentials;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.Training;
-import com.author.crm.model.TrainingType;
+import com.author.crm.infrastructure.config.AppConfig;
+import com.author.crm.application.facade.Facade;
+import com.author.crm.domain.model.Credentials;
+import com.author.crm.domain.model.Trainee;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.Training;
+import com.author.crm.domain.model.TrainingType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -20,7 +20,7 @@ public class Main {
     private static final String DEMO_TEMPORARY_TRAINEE_FIRST_NAME = "John";
     private static final String DEMO_LAST_NAME = "Smith";
     private static final String DEMO_TEMPORARY_TRAINEE_LAST_NAME = "Stinger";
-    private static final String DEMO_TRAINING_TYPE = "Fitness";
+    private static final TrainingType DEMO_TRAINING_TYPE = TrainingType.FITNESS;
     private static final String DEMO_TRAINING_NAME = "Fitness Session";
     private static final String DEMO_TRAINEE_ADDRESS = "Main Street";
     private static final String DEMO_TEMPORARY_TRAINEE_ADDRESS = "Second Street";
@@ -42,7 +42,7 @@ public class Main {
     private static void runDemo(Facade facade) {
         Trainer trainer = facade.createTrainer(
                 new Trainer(null, DEMO_TRAINER_FIRST_NAME, DEMO_TRAINER_LAST_NAME, null, null, true,
-                        new TrainingType(DEMO_TRAINING_TYPE))
+                        DEMO_TRAINING_TYPE)
         );
         Trainee firstTrainee = facade.createTrainee(
                 new Trainee(null, DEMO_TRAINEE_FIRST_NAME, DEMO_LAST_NAME, null, null, true,
@@ -58,8 +58,8 @@ public class Main {
 
         Training training = facade.addTraining(
                 new Credentials(trainer.getUser().getUsername(), trainer.getUser().getPassword()),
-                new Training(null, firstTrainee.getId(), trainer.getId(),
-                        DEMO_TRAINING_NAME, new TrainingType(DEMO_TRAINING_TYPE),
+                new Training(firstTrainee, trainer,
+                        DEMO_TRAINING_NAME, DEMO_TRAINING_TYPE,
                         LocalDate.now(), DEMO_TRAINING_DURATION_MINUTES)
         );
 

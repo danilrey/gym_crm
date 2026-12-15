@@ -1,26 +1,29 @@
-package com.author.crm.service.impl;
+package com.author.crm.application.service.impl;
 
-import com.author.crm.dao.TrainingDao;
-import com.author.crm.exception.AuthenticationException;
-import com.author.crm.model.Trainee;
-import com.author.crm.model.Trainer;
-import com.author.crm.model.Training;
-import com.author.crm.model.TrainingType;
-import com.author.crm.service.TraineeService;
-import com.author.crm.service.TrainerService;
-import com.author.crm.service.TrainingService;
-import com.author.crm.service.TrainingTypeService;
-import com.author.crm.util.ValidationUtils;
+import com.author.crm.domain.dao.TrainingDao;
+import com.author.crm.domain.exception.AccessDeniedException;
+import com.author.crm.domain.exception.ResourceNotFoundException;
+import com.author.crm.domain.model.Trainee;
+import com.author.crm.domain.model.TraineeTrainingCriteria;
+import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.TrainerTrainingCriteria;
+import com.author.crm.domain.model.Training;
+import com.author.crm.domain.model.TrainingType;
+import com.author.crm.application.service.TraineeService;
+import com.author.crm.application.service.TrainerService;
+import com.author.crm.application.service.TrainingService;
+import com.author.crm.application.service.TrainingTypeService;
+import com.author.crm.domain.model.User;
+import com.author.crm.domain.validation.ValidationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class TrainingServiceImpl implements TrainingService {
     private static final Logger LOG = LoggerFactory.getLogger(TrainingServiceImpl.class);
     private static final String TRAINING_NOT_FOUND_TEMPLATE = "Training not found: %d";
@@ -42,16 +45,19 @@ public class TrainingServiceImpl implements TrainingService {
     }
 
     @Override
+    @Transactional
     public Training createForTrainer(String username, Training training) {
         ValidationUtils.validateTraining(training);
-        Trainer trainer = trainerService.getExistingTrainer(training.getTrainer());
 
-        if (!username.equals(trainer.getUser().getUsername())) {
-            LOG.warn("Trainer {} attempted to create a training for trainer {}", username, trainer.getUser().getUsername());
+        Trainer trainer = trainerService.selectByUsername(training.getTrainer().getUser().getUsername());
+        User trainerUser = trainer.getUser();
 
-            throw new AuthenticationException(TRAINING_TRAINER_MISMATCH_MESSAGE);
+        if (!username.equals(trainerUser.getUsername())) {
+            LOG.warn("Trainer {} attempted to create a training for trainer {}", username, trainerUser.getUsername());
+
+            throw new AccessDeniedException(TRAINING_TRAINER_MISMATCH_MESSAGE);
         }
-        Trainee trainee = traineeService.getExistingTrainee(training.getTrainee());
+        Trainee trainee = traineeService.selectByUsername(training.getTrainee().getUser().getUsername());
 
         return create(training, trainee, trainer);
     }
@@ -60,7 +66,8 @@ public class TrainingServiceImpl implements TrainingService {
     public Training select(Long id) {
         LOG.debug("Selecting training profile: {}", id);
 
-        return dao.findById(id).orElseThrow(() -> new IllegalArgumentException(TRAINING_NOT_FOUND_TEMPLATE.formatted(id)));
+        return dao.findById(id).orElseThrow(
+                () -> new ResourceNotFoundException(TRAINING_NOT_FOUND_TEMPLATE.formatted(id)));
     }
 
     @Override
@@ -71,17 +78,23 @@ public class TrainingServiceImpl implements TrainingService {
     }
 
     @Override
-    public List<Training> getTraineeTrainings(String traineeUsername, LocalDate fromDate, LocalDate toDate, String trainerName, String trainingTypeName) {
+    public List<Training> getTraineeTrainings(String traineeUsername, TraineeTrainingCriteria criteria) {
+        if (criteria != null) {
+            ValidationUtils.validateTrainingPeriod(criteria.fromDate(), criteria.toDate());
+        }
         LOG.debug("Getting trainee trainings for: {}", traineeUsername);
 
-        return dao.findTraineeTrainings(traineeUsername, fromDate, toDate, trainerName, trainingTypeName);
+        return dao.findTraineeTrainings(traineeUsername, criteria);
     }
 
     @Override
-    public List<Training> getTrainerTrainings(String trainerUsername, LocalDate fromDate, LocalDate toDate, String traineeName) {
+    public List<Training> getTrainerTrainings(String trainerUsername, TrainerTrainingCriteria criteria) {
+        if (criteria != null) {
+            ValidationUtils.validateTrainingPeriod(criteria.fromDate(), criteria.toDate());
+        }
         LOG.debug("Getting trainer trainings for: {}", trainerUsername);
 
-        return dao.findTrainerTrainings(trainerUsername, fromDate, toDate, traineeName);
+        return dao.findTrainerTrainings(trainerUsername, criteria);
     }
 
     private Training create(Training training, Trainee trainee, Trainer trainer) {
@@ -90,7 +103,7 @@ public class TrainingServiceImpl implements TrainingService {
         training.setTrainee(trainee);
         training.setTrainer(trainer);
         training.setType(type != null
-                ? trainingTypeService.getExistingTrainingType(type)
+                ? trainingTypeService.requireExisting(type)
                 : trainer.getSpecialization());
 
         traineeService.addTrainerIfMissing(trainee, trainer);
