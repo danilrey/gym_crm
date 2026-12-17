@@ -1,5 +1,11 @@
 package com.author.crm.application.facade;
 
+import com.author.crm.application.security.AuthenticationService;
+import com.author.crm.application.service.TraineeService;
+import com.author.crm.application.service.TrainerService;
+import com.author.crm.application.service.TrainingService;
+import com.author.crm.application.service.TrainingTypeService;
+import com.author.crm.application.service.UserAccountService;
 import com.author.crm.domain.exception.AccessDeniedException;
 import com.author.crm.domain.model.Credentials;
 import com.author.crm.domain.model.Trainee;
@@ -8,12 +14,7 @@ import com.author.crm.domain.model.Trainer;
 import com.author.crm.domain.model.TrainerTrainingCriteria;
 import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
-import com.author.crm.application.service.AuthenticationService;
-import com.author.crm.application.service.TraineeService;
-import com.author.crm.application.service.TrainerService;
-import com.author.crm.application.service.TrainingService;
-import com.author.crm.application.service.TrainingTypeService;
-import com.author.crm.application.service.UserAccountService;
+import com.author.crm.domain.model.UserRole;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -66,23 +67,18 @@ public class Facade {
         return traineeService.create(trainee);
     }
 
-    public boolean matchTraineeCredentials(Credentials credentials) {
-        return authenticationService.authenticateTrainee(credentials);
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+    public String issueToken(String username, UserRole role) {
+        return authenticationService.issueToken(username, role);
     }
 
-    public boolean matchTrainerCredentials(Credentials credentials) {
-        return authenticationService.authenticateTrainer(credentials);
-    }
-
-    public void login(String username, String password) {
-        authenticationService.validateCredentials(new Credentials(username, password));
+    public String login(String username, String password) {
+        return authenticationService.authenticate(username, password);
     }
 
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
-    public void requireOwner(Credentials credentials, String requestedUsername) {
-        if (!credentials.username().equals(requestedUsername)) {
-            authenticationService.validateCredentials(credentials);
-
+    public void requireOwner(String authenticatedUsername, String requestedUsername) {
+        if (authenticatedUsername == null || !authenticatedUsername.equals(requestedUsername)) {
             throw new AccessDeniedException(OWNER_REQUIRED);
         }
     }
@@ -92,85 +88,62 @@ public class Facade {
         userAccountService.changePassword(credentials, newPassword);
     }
 
-    public Trainer selectTrainerProfile(Credentials credentials) {
-        authenticationService.validateTrainerCredentials(credentials);
-
-        return trainerService.selectByUsername(credentials.username());
+    public Trainer selectTrainerProfile(String username) {
+        return trainerService.selectByUsername(username);
     }
 
-    public Trainee selectTraineeProfile(Credentials credentials) {
-        authenticationService.validateTraineeCredentials(credentials);
-
-        return traineeService.selectByUsername(credentials.username());
+    public Trainee selectTraineeProfile(String username) {
+        return traineeService.selectByUsername(username);
     }
 
     @Transactional
-    public Trainer updateTrainer(Credentials credentials, Trainer trainer) {
-        authenticationService.validateTrainerCredentials(credentials);
-
-        return trainerService.updateByUsername(credentials.username(), trainer);
+    public Trainer updateTrainer(String username, Trainer trainer) {
+        return trainerService.updateByUsername(username, trainer);
     }
 
     @Transactional
-    public Trainee updateTrainee(Credentials credentials, Trainee trainee) {
-        authenticationService.validateTraineeCredentials(credentials);
-
-        return traineeService.updateByUsername(credentials.username(), trainee);
+    public Trainee updateTrainee(String username, Trainee trainee) {
+        return traineeService.updateByUsername(username, trainee);
     }
 
     @Transactional
-    public void activateDeactivateTrainee(Credentials credentials, boolean active) {
-        authenticationService.validateTraineeCredentials(credentials);
-        userAccountService.activateDeactivate(credentials.username(), active);
+    public void activateDeactivateTrainee(String username, boolean active) {
+        userAccountService.activateDeactivate(username, active);
     }
 
     @Transactional
-    public void activateDeactivateTrainer(Credentials credentials, boolean active) {
-        authenticationService.validateTrainerCredentials(credentials);
-        userAccountService.activateDeactivate(credentials.username(), active);
+    public void activateDeactivateTrainer(String username, boolean active) {
+        userAccountService.activateDeactivate(username, active);
     }
 
     @Transactional
-    public void deleteTrainee(Credentials credentials) {
-        authenticationService.validateTraineeCredentials(credentials);
-        traineeService.deleteByUsername(credentials.username());
+    public void deleteTrainee(String username) {
+        traineeService.deleteByUsername(username);
     }
 
-    public List<Training> getTraineeTrainings(Credentials credentials, TraineeTrainingCriteria criteria) {
-        authenticationService.validateTraineeCredentials(credentials);
-
-        return trainingService.getTraineeTrainings(credentials.username(), criteria);
+    public List<Training> getTraineeTrainings(String username, TraineeTrainingCriteria criteria) {
+        return trainingService.getTraineeTrainings(username, criteria);
     }
 
-    public List<Training> getTrainerTrainings(Credentials credentials, TrainerTrainingCriteria criteria) {
-        authenticationService.validateTrainerCredentials(credentials);
-
-        return trainingService.getTrainerTrainings(credentials.username(), criteria);
+    public List<Training> getTrainerTrainings(String username, TrainerTrainingCriteria criteria) {
+        return trainingService.getTrainerTrainings(username, criteria);
     }
 
     @Transactional
-    public Training addTraining(Credentials credentials, Training training) {
-        authenticationService.validateTrainerCredentials(credentials);
-
-        return trainingService.createForTrainer(credentials.username(), training);
+    public Training addTraining(String username, Training training) {
+        return trainingService.createForTrainer(username, training);
     }
 
-    public List<Trainer> getUnassignedTrainersForTrainee(Credentials credentials) {
-        authenticationService.validateTraineeCredentials(credentials);
-
-        return trainerService.getUnassignedTrainersForTrainee(credentials.username());
+    public List<Trainer> getUnassignedTrainersForTrainee(String username) {
+        return trainerService.getUnassignedTrainersForTrainee(username);
     }
 
     @Transactional
-    public List<Trainer> updateTraineeTrainersList(Credentials credentials, List<String> trainerUsernames) {
-        authenticationService.validateTraineeCredentials(credentials);
-
-        return traineeService.updateTraineeTrainersList(credentials.username(), trainerUsernames);
+    public List<Trainer> updateTraineeTrainersList(String username, List<String> trainerUsernames) {
+        return traineeService.updateTraineeTrainersList(username, trainerUsernames);
     }
 
-    public Map<TrainingType, Long> getTrainingTypes(Credentials credentials) {
-        authenticationService.validateCredentials(credentials);
-
+    public Map<TrainingType, Long> getTrainingTypes() {
         return trainingTypeService.selectAllWithIds();
     }
 }
