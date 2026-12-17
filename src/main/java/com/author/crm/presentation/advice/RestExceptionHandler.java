@@ -1,6 +1,7 @@
 package com.author.crm.presentation.advice;
 
 import com.author.crm.domain.exception.AccessDeniedException;
+import com.author.crm.domain.exception.AccountLockedException;
 import com.author.crm.domain.exception.ActiveStatusConflictException;
 import com.author.crm.domain.exception.AuthenticationException;
 import com.author.crm.domain.exception.ResourceNotFoundException;
@@ -42,8 +43,19 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(exception, HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS, HttpHeaders.EMPTY, request);
     }
 
+    @ExceptionHandler(AccountLockedException.class)
+    ResponseEntity<Object> accountLocked(AccountLockedException exception, WebRequest request) {
+        return problem(exception, HttpStatus.TOO_MANY_REQUESTS, exception.getMessage(), HttpHeaders.EMPTY, request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<Object> accessDenied(AccessDeniedException exception, WebRequest request) {
+        return problem(exception, HttpStatus.FORBIDDEN, exception.getMessage(), HttpHeaders.EMPTY, request);
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<Object> securityAccessDenied(org.springframework.security.access.AccessDeniedException exception,
+                                                WebRequest request) {
         return problem(exception, HttpStatus.FORBIDDEN, exception.getMessage(), HttpHeaders.EMPTY, request);
     }
 

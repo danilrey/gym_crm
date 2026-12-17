@@ -9,10 +9,18 @@ public final class RestResponses {
     private RestResponses() {
     }
 
-    @Schema(description = "Generated user credentials")
+    @Schema(description = "Generated user credentials and JWT Bearer token")
     public record Credentials(
             @Schema(description = "Generated username", example = "Ada.Smith") String username,
-            @Schema(description = "Generated password", example = "aB3dE6gH9j") String password) {
+            @Schema(description = "Generated password", example = "aB3dE6gH9j") String password,
+            @Schema(description = "JWT access token") String token,
+            @Schema(description = "Token type", example = "Bearer") String tokenType) {
+    }
+
+    @Schema(description = "JWT Bearer authentication token")
+    public record AuthToken(
+            @Schema(description = "JWT access token") String token,
+            @Schema(description = "Token type", example = "Bearer") String tokenType) {
     }
 
     @Schema(description = "Training type catalog item")

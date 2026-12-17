@@ -1,8 +1,9 @@
 package com.author.crm.presentation.controller;
 
 import com.author.crm.application.facade.Facade;
-import com.author.crm.domain.model.Credentials;
 import com.author.crm.domain.model.TrainerTrainingCriteria;
+import com.author.crm.domain.model.User;
+import com.author.crm.domain.model.UserRole;
 import com.author.crm.presentation.dto.RestRequests;
 import com.author.crm.presentation.dto.RestResponses;
 import com.author.crm.presentation.mapper.RestMapper;
@@ -16,6 +17,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,8 +25,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -41,18 +45,22 @@ public class TrainerController {
     }
 
     @PostMapping
-    @Operation(summary = "Register a trainer and return generated credentials")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Register a trainer and return generated credentials with a JWT Bearer token")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Operation completed successfully"),
+            @ApiResponse(responseCode = "201", description = "Trainer profile created successfully"),
             @ApiResponse(responseCode = "400", description = "Validation failed"),
             @ApiResponse(responseCode = "404", description = "Requested resource not found")
     })
     public RestResponses.Credentials register(@Valid @RequestBody RestRequests.TrainerRegistration request) {
-        return RestMapper.credentials(facade.createTrainer(RestMapper.toTrainer(request), request.specialization()).getUser());
+        User createdUser = facade.createTrainer(RestMapper.toTrainer(request), request.specialization()).getUser();
+        String token = facade.issueToken(createdUser.getUsername(), UserRole.TRAINER);
+
+        return RestMapper.credentials(createdUser, token);
     }
 
     @GetMapping
-    @Operation(summary = "Get the authenticated trainer profile", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Get the authenticated trainer profile", security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operation completed successfully"),
             @ApiResponse(responseCode = "400", description = "Validation failed"),
@@ -63,14 +71,16 @@ public class TrainerController {
     public RestResponses.TrainerProfile profile(
             @Parameter(description = "Trainer username", required = true)
             @RequestParam("username") @NotBlank @Size(max = COLUMN_LENGTH) String username,
-            @Parameter(hidden = true) Credentials credentials) {
-        facade.requireOwner(credentials, username);
+            @Parameter(hidden = true) Principal principal) {
+        String authenticatedUsername = principal.getName();
 
-        return RestMapper.trainerProfile(facade.selectTrainerProfile(credentials));
+        facade.requireOwner(authenticatedUsername, username);
+
+        return RestMapper.trainerProfile(facade.selectTrainerProfile(authenticatedUsername));
     }
 
     @PutMapping
-    @Operation(summary = "Update the authenticated trainer profile", description = "Specialization is read-only and is returned in the response.", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Update the authenticated trainer profile", description = "Specialization is read-only and is returned in the response.", security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operation completed successfully"),
             @ApiResponse(responseCode = "400", description = "Validation failed"),
@@ -79,14 +89,16 @@ public class TrainerController {
             @ApiResponse(responseCode = "404", description = "Requested resource not found")
     })
     public RestResponses.UpdatedTrainer update(@Valid @RequestBody RestRequests.TrainerUpdate request,
-                                                @Parameter(hidden = true) Credentials credentials) {
-        facade.requireOwner(credentials, request.username());
+                                                @Parameter(hidden = true) Principal principal) {
+        String authenticatedUsername = principal.getName();
 
-        return RestMapper.updatedTrainer(facade.updateTrainer(credentials, RestMapper.toTrainer(request)));
+        facade.requireOwner(authenticatedUsername, request.username());
+
+        return RestMapper.updatedTrainer(facade.updateTrainer(authenticatedUsername, RestMapper.toTrainer(request)));
     }
 
     @PatchMapping("/status")
-    @Operation(summary = "Change the trainer's active status", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "Change the trainer's active status", security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operation completed successfully"),
             @ApiResponse(responseCode = "400", description = "Validation failed"),
@@ -96,13 +108,15 @@ public class TrainerController {
             @ApiResponse(responseCode = "409", description = "Profile is already in the requested active state")
     })
     public void changeStatus(@Valid @RequestBody RestRequests.StatusChange request,
-                             @Parameter(hidden = true) Credentials credentials) {
-        facade.requireOwner(credentials, request.username());
-        facade.activateDeactivateTrainer(credentials, request.isActive());
+                             @Parameter(hidden = true) Principal principal) {
+        String authenticatedUsername = principal.getName();
+
+        facade.requireOwner(authenticatedUsername, request.username());
+        facade.activateDeactivateTrainer(authenticatedUsername, request.isActive());
     }
 
     @GetMapping("/trainings")
-    @Operation(summary = "List the trainer's trainings with optional filters", security = @SecurityRequirement(name = "basicAuth"))
+    @Operation(summary = "List the trainer's trainings with optional filters", security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operation completed successfully"),
             @ApiResponse(responseCode = "400", description = "Validation failed"),
@@ -118,12 +132,13 @@ public class TrainerController {
             @RequestParam(name = "periodTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @Parameter(description = "Filter trainings by trainee name or username")
             @RequestParam(name = "traineeName", required = false) @Size(max = COLUMN_LENGTH) String traineeName,
-            @Parameter(hidden = true) Credentials credentials) {
-        facade.requireOwner(credentials, username);
+            @Parameter(hidden = true) Principal principal) {
+        String authenticatedUsername = principal.getName();
+        facade.requireOwner(authenticatedUsername, username);
 
         TrainerTrainingCriteria trainingCriteria = new TrainerTrainingCriteria(from, to, traineeName);
 
-        return facade.getTrainerTrainings(credentials, trainingCriteria).stream()
+        return facade.getTrainerTrainings(authenticatedUsername, trainingCriteria).stream()
                 .map(RestMapper::trainerTraining).toList();
     }
 }
