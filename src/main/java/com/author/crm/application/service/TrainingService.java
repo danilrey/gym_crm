@@ -9,6 +9,8 @@ import java.util.List;
 public interface TrainingService {
     Training createForTrainer(String username, Training training);
 
+    void deleteForTrainer(String username, Long trainingId);
+
     Training select(Long id);
 
     List<Training> selectAll();
