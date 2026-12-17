@@ -1,5 +1,6 @@
 package com.author.crm.service;
 
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.impl.TraineeServiceImpl;
 import com.author.crm.application.service.impl.UsernameGenerator;
 import com.author.crm.domain.dao.TraineeDao;
@@ -61,6 +62,7 @@ class TraineeServiceTest {
     private static final int EXPECTED_TRAINER_COUNT = 1;
     private static final int GENERATED_PASSWORD_LENGTH = 10;
     private static final long PROFILE_ID = 1L;
+    private static final String HASHED_PREFIX = "hashed:";
 
     @Mock
     private TraineeDao traineeDao;
@@ -68,11 +70,13 @@ class TraineeServiceTest {
     private TrainerDao trainerDao;
     @Mock
     private UserDao userDao;
+    @Mock
+    private PasswordHasher passwordHasher;
     private TraineeServiceImpl traineeService;
 
     @BeforeEach
     void setUp() {
-        traineeService = new TraineeServiceImpl(traineeDao, trainerDao, new UsernameGenerator(userDao));
+        traineeService = new TraineeServiceImpl(traineeDao, trainerDao, new UsernameGenerator(userDao), passwordHasher);
     }
 
     @Test
@@ -85,6 +89,7 @@ class TraineeServiceTest {
         assertSame(trainee, created);
         assertEquals(USERNAME, trainee.getUser().getUsername());
         assertEquals(GENERATED_PASSWORD_LENGTH, trainee.getUser().getPassword().length());
+        verify(passwordHasher).encode(trainee.getUser().getPassword());
         verify(traineeDao).create(trainee);
     }
 
@@ -223,6 +228,8 @@ class TraineeServiceTest {
     }
 
     private void mockDefaultCreation() {
+        when(passwordHasher.encode(any(String.class)))
+                .thenAnswer(invocation -> HASHED_PREFIX + invocation.getArgument(0));
         when(traineeDao.create(any(Trainee.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
