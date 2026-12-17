@@ -253,6 +253,13 @@ class FacadeTest {
     }
 
     @Test
+    void deleteTrainingDelegatesToService() {
+        facade.deleteTraining(USERNAME, SPECIALIZATION_ID);
+
+        verify(trainingService).deleteForTrainer(USERNAME, SPECIALIZATION_ID);
+    }
+
+    @Test
     void getUnassignedTrainersForTraineeDelegatesToService() {
         List<Trainer> trainers = List.of(new Trainer());
         when(trainerService.getUnassignedTrainersForTrainee(USERNAME)).thenReturn(trainers);
