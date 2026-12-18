@@ -3,29 +3,18 @@ package com.author.crm.infrastructure.workload;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "gym.workload")
-public class WorkloadClientProperties {
-    private String serviceName = "trainer-workload-service";
-    private String endpoint = "/api/workloads";
+public class WorkloadMessagingProperties {
+    private Kafka kafka = new Kafka();
     private String serviceTokenSubject = "gym-crm";
     private String serviceTokenRole = "ROLE_SERVICE";
-    private int connectTimeoutMs = 2000;
-    private int readTimeoutMs = 3000;
     private CircuitBreaker circuitBreaker = new CircuitBreaker();
 
-    public String getServiceName() {
-        return serviceName;
+    public Kafka getKafka() {
+        return kafka;
     }
 
-    public void setServiceName(String serviceName) {
-        this.serviceName = serviceName;
-    }
-
-    public String getEndpoint() {
-        return endpoint;
-    }
-
-    public void setEndpoint(String endpoint) {
-        this.endpoint = endpoint;
+    public void setKafka(Kafka kafka) {
+        this.kafka = kafka;
     }
 
     public String getServiceTokenSubject() {
@@ -44,28 +33,51 @@ public class WorkloadClientProperties {
         this.serviceTokenRole = serviceTokenRole;
     }
 
-    public int getConnectTimeoutMs() {
-        return connectTimeoutMs;
-    }
-
-    public void setConnectTimeoutMs(int connectTimeoutMs) {
-        this.connectTimeoutMs = connectTimeoutMs;
-    }
-
-    public int getReadTimeoutMs() {
-        return readTimeoutMs;
-    }
-
-    public void setReadTimeoutMs(int readTimeoutMs) {
-        this.readTimeoutMs = readTimeoutMs;
-    }
-
     public CircuitBreaker getCircuitBreaker() {
         return circuitBreaker;
     }
 
     public void setCircuitBreaker(CircuitBreaker circuitBreaker) {
         this.circuitBreaker = circuitBreaker;
+    }
+
+    public static class Kafka {
+        private String topic = "trainer-workload-events";
+        private String dltTopic = "trainer-workload-events.dlt";
+        private int partitions = 3;
+        private int replicas = 1;
+
+        public String getTopic() {
+            return topic;
+        }
+
+        public void setTopic(String topic) {
+            this.topic = topic;
+        }
+
+        public String getDltTopic() {
+            return dltTopic;
+        }
+
+        public void setDltTopic(String dltTopic) {
+            this.dltTopic = dltTopic;
+        }
+
+        public int getPartitions() {
+            return partitions;
+        }
+
+        public void setPartitions(int partitions) {
+            this.partitions = partitions;
+        }
+
+        public int getReplicas() {
+            return replicas;
+        }
+
+        public void setReplicas(int replicas) {
+            this.replicas = replicas;
+        }
     }
 
     public static class CircuitBreaker {

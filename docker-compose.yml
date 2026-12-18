@@ -20,6 +20,86 @@ services:
       retries: 5
       start_period: 10s
 
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: gym-crm-kafka
+    hostname: kafka
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-4L6g3nShT-eMCtK--X86sw}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,PLAINTEXT_HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "${KAFKA_EXTERNAL_PORT:-9092}:9092"
+    networks:
+      - gym-crm-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 25s
+
+  eureka-server:
+    build:
+      context: ../eureka-server
+      dockerfile: Dockerfile
+    image: gym-crm-eureka-server:latest
+    container_name: eureka-server
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: ${EUREKA_PROFILE:-docker}
+      SERVER_PORT: ${EUREKA_PORT:-8761}
+      EUREKA_HOSTNAME: eureka-server
+      JAVA_OPTS: ${JAVA_OPTS:-}
+    ports:
+      - "${EUREKA_EXTERNAL_PORT:-8761}:${EUREKA_PORT:-8761}"
+    networks:
+      - gym-crm-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null \"http://127.0.0.1:${EUREKA_PORT:-8761}/actuator/health\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  trainer-workload-service:
+    build:
+      context: ../trainer-workload-service
+      dockerfile: Dockerfile
+    image: gym-crm-trainer-workload:latest
+    container_name: trainer-workload-service
+    restart: unless-stopped
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: ${WORKLOAD_PORT:-8081}
+      EUREKA_CLIENT_ENABLED: ${EUREKA_CLIENT_ENABLED:-true}
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}
+      WORKLOAD_KAFKA_TOPIC: ${WORKLOAD_KAFKA_TOPIC:-trainer-workload-events}
+      WORKLOAD_KAFKA_DLT_TOPIC: ${WORKLOAD_KAFKA_DLT_TOPIC:-trainer-workload-events.dlt}
+      JWT_SECRET: ${JWT_SECRET:-Y2hhbmdlLXRoaXMtc2VjcmV0LWtleS1mb3ItcHJvZHVjdGlvbi1hdC1sZWFzdC0zMi1ieXRlcw==}
+      JAVA_OPTS: ${JAVA_OPTS:-}
+    ports:
+      - "${WORKLOAD_EXTERNAL_PORT:-8081}:${WORKLOAD_PORT:-8081}"
+    networks:
+      - gym-crm-network
+
   gym-crm-app:
     build:
       context: .
@@ -29,6 +109,10 @@ services:
     restart: unless-stopped
     depends_on:
       gym-crm-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
@@ -40,8 +124,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env or environment}
       EUREKA_CLIENT_ENABLED: ${EUREKA_CLIENT_ENABLED:-true}
       EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      WORKLOAD_SERVICE_NAME: ${WORKLOAD_SERVICE_NAME:-trainer-workload-service}
-      WORKLOAD_SERVICE_ENDPOINT: ${WORKLOAD_SERVICE_ENDPOINT:-/api/workloads}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}
+      WORKLOAD_KAFKA_TOPIC: ${WORKLOAD_KAFKA_TOPIC:-trainer-workload-events}
+      WORKLOAD_KAFKA_DLT_TOPIC: ${WORKLOAD_KAFKA_DLT_TOPIC:-trainer-workload-events.dlt}
       JWT_SECRET: ${JWT_SECRET:-Y2hhbmdlLXRoaXMtc2VjcmV0LWtleS1mb3ItcHJvZHVjdGlvbi1hdC1sZWFzdC0zMi1ieXRlcw==}
       JAVA_OPTS: ${JAVA_OPTS:-}
     ports:
