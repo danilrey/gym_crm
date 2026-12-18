@@ -1,10 +1,11 @@
 package com.author.crm.infrastructure.persistence.dao;
 
-import com.author.crm.infrastructure.persistence.mapper.PersistenceMapper;
-
 import com.author.crm.domain.dao.UserDao;
-import com.author.crm.infrastructure.persistence.entity.UserEntity;
 import com.author.crm.domain.model.User;
+import com.author.crm.domain.model.UserRole;
+import com.author.crm.domain.model.UserWithRole;
+import com.author.crm.infrastructure.persistence.entity.UserEntity;
+import com.author.crm.infrastructure.persistence.mapper.PersistenceMapper;
 import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +18,17 @@ import java.util.Optional;
 public class UserDaoImpl implements UserDao {
     private static final Logger LOG = LoggerFactory.getLogger(UserDaoImpl.class);
     private static final String PARAM_USERNAME = "username";
+    private static final int USER_COLUMN_INDEX = 0;
+    private static final int TRAINEE_ID_COLUMN_INDEX = 1;
+    private static final int TRAINER_ID_COLUMN_INDEX = 2;
     private static final String FIND_BY_USERNAME_QUERY = "FROM User u WHERE u.username = :username";
+    private static final String FIND_USER_WITH_ROLE_BY_USERNAME_QUERY = """
+            SELECT u, tn.id, tr.id
+            FROM User u
+            LEFT JOIN Trainee tn ON tn.user = u
+            LEFT JOIN Trainer tr ON tr.user = u
+            WHERE u.username = :username
+            """;
     private static final String FIND_TRAINEE_USER_BY_USERNAME_QUERY = """
             FROM User u
             WHERE u.username = :username
@@ -89,6 +100,19 @@ public class UserDaoImpl implements UserDao {
     }
 
     @Override
+    public Optional<UserWithRole> findUserWithRoleByUsername(String username) {
+        if (username == null) {
+            return Optional.empty();
+        }
+
+        return sessionFactory.getCurrentSession()
+                .createQuery(FIND_USER_WITH_ROLE_BY_USERNAME_QUERY, Object[].class)
+                .setParameter(PARAM_USERNAME, username)
+                .uniqueResultOptional()
+                .map(UserDaoImpl::toUserWithRole);
+    }
+
+    @Override
     public Optional<User> findTraineeUserByUsername(String username) {
         return findUserByUsername(FIND_TRAINEE_USER_BY_USERNAME_QUERY, username);
     }
@@ -131,5 +155,18 @@ public class UserDaoImpl implements UserDao {
 
         return userEntity
                 .map(PersistenceMapper::toUser);
+    }
+
+    private static UserWithRole toUserWithRole(Object[] row) {
+        User user = PersistenceMapper.toUser((UserEntity) row[USER_COLUMN_INDEX]);
+        UserRole role = null;
+
+        if (row[TRAINEE_ID_COLUMN_INDEX] != null) {
+            role = UserRole.TRAINEE;
+        } else if (row[TRAINER_ID_COLUMN_INDEX] != null) {
+            role = UserRole.TRAINER;
+        }
+
+        return new UserWithRole(user, role);
     }
 }

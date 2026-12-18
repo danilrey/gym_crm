@@ -1,8 +1,10 @@
 package com.author.crm.dao;
 
+import com.author.crm.domain.model.User;
+import com.author.crm.domain.model.UserRole;
+import com.author.crm.domain.model.UserWithRole;
 import com.author.crm.infrastructure.persistence.dao.UserDaoImpl;
 import com.author.crm.infrastructure.persistence.entity.UserEntity;
-import com.author.crm.domain.model.User;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -29,7 +31,10 @@ class UserDaoTest {
     private static final String USERNAME_PARAMETER = "username";
     private static final String TRAINEE_QUERY_FRAGMENT = "FROM Trainee trainee";
     private static final String TRAINER_QUERY_FRAGMENT = "FROM Trainer trainer";
+    private static final String USER_WITH_ROLES_QUERY_FRAGMENT = "LEFT JOIN Trainee";
     private static final long USER_ID = 1L;
+    private static final long TRAINEE_PROFILE_ID = 10L;
+    private static final long TRAINER_PROFILE_ID = 20L;
     private static final long MISSING_USER_ID = 2L;
     private static final long MATCHING_USER_COUNT = 1L;
     private static final long ZERO_USER_COUNT = 0L;
@@ -40,6 +45,8 @@ class UserDaoTest {
     private Session session;
     @Mock
     private Query<UserEntity> query;
+    @Mock
+    private Query<Object[]> objectArrayQuery;
     @Mock
     private Query<Long> countQuery;
 
@@ -165,6 +172,30 @@ class UserDaoTest {
         verify(session).createQuery(contains(TRAINER_QUERY_FRAGMENT), eq(UserEntity.class));
         assertEquals(USERNAME, traineeUser.orElseThrow().getUsername());
         assertEquals(USERNAME, trainerUser.orElseThrow().getUsername());
+    }
+
+    @Test
+    void findsUserWithRoleInSingleQuery() {
+        UserEntity user = storedUser();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.createQuery(contains(USER_WITH_ROLES_QUERY_FRAGMENT), eq(Object[].class)))
+                .thenReturn(objectArrayQuery);
+        when(objectArrayQuery.setParameter(USERNAME_PARAMETER, USERNAME)).thenReturn(objectArrayQuery);
+        when(objectArrayQuery.uniqueResultOptional())
+                .thenReturn(Optional.of(new Object[]{user, TRAINEE_PROFILE_ID, null}))
+                .thenReturn(Optional.of(new Object[]{user, null, TRAINER_PROFILE_ID}))
+                .thenReturn(Optional.empty());
+
+        Optional<UserWithRole> traineeResult = dao.findUserWithRoleByUsername(USERNAME);
+        Optional<UserWithRole> trainerResult = dao.findUserWithRoleByUsername(USERNAME);
+        Optional<UserWithRole> missingResult = dao.findUserWithRoleByUsername(USERNAME);
+        Optional<UserWithRole> nullResult = dao.findUserWithRoleByUsername(null);
+
+        assertEquals(USERNAME, traineeResult.orElseThrow().user().getUsername());
+        assertEquals(UserRole.TRAINEE, traineeResult.orElseThrow().role());
+        assertEquals(UserRole.TRAINER, trainerResult.orElseThrow().role());
+        assertTrue(missingResult.isEmpty());
+        assertTrue(nullResult.isEmpty());
     }
 
     private static UserEntity storedUser() {

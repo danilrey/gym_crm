@@ -4,6 +4,7 @@ import com.author.crm.application.security.BruteForceProtector;
 import com.author.crm.domain.dao.UserDao;
 import com.author.crm.domain.model.User;
 import com.author.crm.domain.model.UserRole;
+import com.author.crm.domain.model.UserWithRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +22,9 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,12 +47,11 @@ class CrmUserDetailsServiceTest {
     }
 
     @Test
-    void loadsTraineeUserDetailsWithRoleEvenWhenInactive() {
+    void loadsTraineeUserDetailsInSingleQueryEvenWhenInactive() {
         User user = new User(FIRST_NAME, LAST_NAME, USERNAME, ENCODED_PASSWORD, false);
         when(bruteForceProtector.isBlocked(USERNAME)).thenReturn(false);
-        when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
-        when(userDao.findTraineeUserByUsername(USERNAME)).thenReturn(Optional.of(user));
-        when(userDao.findTrainerUserByUsername(USERNAME)).thenReturn(Optional.empty());
+        when(userDao.findUserWithRoleByUsername(USERNAME))
+                .thenReturn(Optional.of(new UserWithRole(user, UserRole.TRAINEE)));
 
         UserDetails details = userDetailsService.loadUserByUsername(USERNAME);
 
@@ -61,6 +63,8 @@ class CrmUserDetailsServiceTest {
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toSet());
         assertEquals(Set.of(UserRole.TRAINEE.getAuthority()), authorities);
+        verify(userDao).findUserWithRoleByUsername(USERNAME);
+        verifyNoMoreInteractions(userDao);
     }
 
     @Test
@@ -74,7 +78,7 @@ class CrmUserDetailsServiceTest {
     @Test
     void throwsUsernameNotFoundExceptionWhenUserMissing() {
         when(bruteForceProtector.isBlocked(USERNAME)).thenReturn(false);
-        when(userDao.findByUsername(USERNAME)).thenReturn(Optional.empty());
+        when(userDao.findUserWithRoleByUsername(USERNAME)).thenReturn(Optional.empty());
 
         assertThrows(UsernameNotFoundException.class, () -> userDetailsService.loadUserByUsername(USERNAME));
     }
