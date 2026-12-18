@@ -20,6 +20,23 @@ services:
       retries: 5
       start_period: 10s
 
+  mongo:
+    image: mongo:7
+    container_name: gym-crm-mongo
+    restart: unless-stopped
+    ports:
+      - "${MONGO_EXTERNAL_PORT:-27017}:27017"
+    volumes:
+      - trainer-workload-mongo-data:/data/db
+    networks:
+      - gym-crm-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   kafka:
     image: apache/kafka:3.9.0
     container_name: gym-crm-kafka
@@ -82,12 +99,15 @@ services:
     container_name: trainer-workload-service
     restart: unless-stopped
     depends_on:
+      mongo:
+        condition: service_healthy
       eureka-server:
         condition: service_healthy
       kafka:
         condition: service_healthy
     environment:
       SERVER_PORT: ${WORKLOAD_PORT:-8081}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/trainer_workload_db}
       EUREKA_CLIENT_ENABLED: ${EUREKA_CLIENT_ENABLED:-true}
       EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:29092}
@@ -142,3 +162,5 @@ networks:
 volumes:
   gym-crm-db-data:
     name: gym-crm-db-data
+  trainer-workload-mongo-data:
+    name: trainer-workload-mongo-data
