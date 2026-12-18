@@ -5,7 +5,7 @@ import com.author.crm.application.workload.WorkloadActionType;
 
 import java.time.LocalDate;
 
-public record WorkloadRequest(
+public record WorkloadMessage(
         String trainerUsername,
         String trainerFirstName,
         String trainerLastName,
@@ -14,8 +14,8 @@ public record WorkloadRequest(
         int trainingDuration,
         WorkloadActionType actionType) {
 
-    public static WorkloadRequest from(TrainerWorkloadEvent event) {
-        return new WorkloadRequest(
+    public static WorkloadMessage from(TrainerWorkloadEvent event) {
+        return new WorkloadMessage(
                 event.trainerUsername(),
                 event.trainerFirstName(),
                 event.trainerLastName(),
