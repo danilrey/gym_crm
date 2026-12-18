@@ -1,6 +1,5 @@
 package com.author.crm.domain.validation;
 
-import com.author.crm.domain.exception.AuthenticationException;
 import com.author.crm.domain.exception.ActiveStatusConflictException;
 import com.author.crm.domain.exception.ValidationException;
 import com.author.crm.domain.model.Trainee;
@@ -9,7 +8,6 @@ import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
 import com.author.crm.domain.model.User;
 
-import java.util.Objects;
 import java.time.LocalDate;
 
 public final class ValidationUtils {
@@ -29,7 +27,6 @@ public final class ValidationUtils {
     private static final String TRAINEE_REQUIRED_FOR_TRAINING = "Trainee is required for training";
     private static final String TRAINER_REQUIRED_FOR_TRAINING = "Trainer is required for training";
     private static final String PASSWORD_REQUIRED = "Password cannot be empty";
-    private static final String OLD_PASSWORD_MISMATCH_TEMPLATE = "Old password does not match for %s: %s";
     private static final String STATUS_ALREADY_SET_TEMPLATE = "%s %s is already %s";
     private static final String ACTIVE_STATE = "active";
     private static final String INACTIVE_STATE = "inactive";
@@ -120,12 +117,6 @@ public final class ValidationUtils {
     public static void validatePassword(String password) {
         if (isBlank(password)) {
             throw new ValidationException(PASSWORD_REQUIRED);
-        }
-    }
-
-    public static void validateOldPassword(String username, String profileType, String oldPassword, String currentPassword) {
-        if (!Objects.equals(oldPassword, currentPassword)) {
-            throw new AuthenticationException(OLD_PASSWORD_MISMATCH_TEMPLATE.formatted(profileType, username));
         }
     }
 

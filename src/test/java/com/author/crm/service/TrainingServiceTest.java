@@ -14,6 +14,7 @@ import com.author.crm.domain.model.TrainerTrainingCriteria;
 import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
 import com.author.crm.domain.model.User;
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.impl.TraineeServiceImpl;
 import com.author.crm.application.service.impl.TrainerServiceImpl;
 import com.author.crm.application.service.impl.TrainingServiceImpl;
@@ -71,14 +72,16 @@ class TrainingServiceTest {
     private TrainingTypeDao trainingTypeDao;
     @Mock
     private UserDao userDao;
+    @Mock
+    private PasswordHasher passwordHasher;
     private TrainingServiceImpl service;
 
     @BeforeEach
     void setUp() {
         TrainingTypeServiceImpl trainingTypeService = new TrainingTypeServiceImpl(trainingTypeDao);
         UsernameGenerator usernameGenerator = new UsernameGenerator(userDao);
-        TraineeServiceImpl traineeService = new TraineeServiceImpl(traineeDao, trainerDao, usernameGenerator);
-        TrainerServiceImpl trainerService = new TrainerServiceImpl(trainerDao, usernameGenerator, trainingTypeService);
+        TraineeServiceImpl traineeService = new TraineeServiceImpl(traineeDao, trainerDao, usernameGenerator, passwordHasher);
+        TrainerServiceImpl trainerService = new TrainerServiceImpl(trainerDao, usernameGenerator, trainingTypeService, passwordHasher);
         service = new TrainingServiceImpl(trainingDao, traineeService, trainerService, trainingTypeService);
     }
 

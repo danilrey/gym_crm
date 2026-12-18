@@ -2,7 +2,6 @@ package com.author.crm.presentation.controller;
 
 import com.author.crm.application.facade.Facade;
 import com.author.crm.domain.exception.AccessDeniedException;
-import com.author.crm.domain.model.Credentials;
 import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
 import com.author.crm.presentation.advice.RestExceptionHandler;
@@ -13,7 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -22,9 +20,8 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.nio.charset.StandardCharsets;
+import java.security.Principal;
 import java.time.LocalDate;
-import java.util.Base64;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,7 +44,6 @@ class TrainingControllerTest {
     private static final String TYPES_PATH = "/api/training-types";
     private static final String TRAINEE_USERNAME = "Ada.Smith";
     private static final String TRAINER_USERNAME = "John.Coach";
-    private static final String PASSWORD = "secretPassword";
     private static final String TRAINING_NAME = "Morning Yoga";
     private static final LocalDate TRAINING_DATE = LocalDate.of(2026, 6, 15);
     private static final int TRAINING_DURATION = 60;
@@ -62,8 +58,6 @@ class TrainingControllerTest {
     private static final String FIELD_DETAIL = "detail";
     private static final String FIELD_TRAINING_TYPE_ID = "trainingTypeId";
     private static final String FIELD_TRAINING_TYPE = "trainingType";
-    private static final String BASIC_PREFIX = "Basic ";
-    private static final String CREDENTIALS_SEPARATOR = ":";
 
     @Mock
     private Facade facade;
@@ -74,7 +68,6 @@ class TrainingControllerTest {
     void setUp() {
         LocalValidatorFactoryBean validator = RestWebConfiguration.createValidator();
         mockMvc = MockMvcBuilders.standaloneSetup(new TrainingController(facade))
-                .setCustomArgumentResolvers(new RestWebConfiguration.BasicCredentialsResolver())
                 .setControllerAdvice(new RestExceptionHandler())
                 .setMessageConverters(RestWebConfiguration.createJsonConverter())
                 .setValidator(validator)
@@ -83,16 +76,14 @@ class TrainingControllerTest {
 
     @Test
     void createAddsTrainingForAuthenticatedTrainer() throws Exception {
-        Credentials trainerCredentials = new Credentials(TRAINER_USERNAME, PASSWORD);
-
         mockMvc.perform(post(TRAININGS_PATH)
-                        .header(HttpHeaders.AUTHORIZATION, basicHeader(TRAINER_USERNAME))
+                        .principal(principal(TRAINER_USERNAME))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CREATE_TRAINING_BODY))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated());
 
         ArgumentCaptor<Training> captor = ArgumentCaptor.forClass(Training.class);
-        verify(facade).addTraining(eq(trainerCredentials), captor.capture());
+        verify(facade).addTraining(eq(TRAINER_USERNAME), captor.capture());
         assertEquals(TRAINEE_USERNAME, captor.getValue().getTrainee().getUser().getUsername());
         assertEquals(TRAINER_USERNAME, captor.getValue().getTrainer().getUser().getUsername());
         assertEquals(TRAINING_NAME, captor.getValue().getName());
@@ -104,13 +95,13 @@ class TrainingControllerTest {
     @Test
     void createRejectsFractionalOrNonPositiveDuration() throws Exception {
         mockMvc.perform(post(TRAININGS_PATH)
-                        .header(HttpHeaders.AUTHORIZATION, basicHeader(TRAINER_USERNAME))
+                        .principal(principal(TRAINER_USERNAME))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(FRACTIONAL_DURATION_BODY))
                 .andExpect(status().isBadRequest());
 
         MvcResult zeroDuration = mockMvc.perform(post(TRAININGS_PATH)
-                        .header(HttpHeaders.AUTHORIZATION, basicHeader(TRAINER_USERNAME))
+                        .principal(principal(TRAINER_USERNAME))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ZERO_DURATION_BODY))
                 .andExpect(status().isBadRequest())
@@ -122,12 +113,11 @@ class TrainingControllerTest {
 
     @Test
     void createReturnsForbiddenWhenAuthenticatedUserIsNotAuthorizedTrainer() throws Exception {
-        Credentials traineeCredentials = new Credentials(TRAINEE_USERNAME, PASSWORD);
         doThrow(new AccessDeniedException(TRAINER_ROLE_REQUIRED_MESSAGE))
-                .when(facade).addTraining(eq(traineeCredentials), any(Training.class));
+                .when(facade).addTraining(eq(TRAINEE_USERNAME), any(Training.class));
 
         MvcResult result = mockMvc.perform(post(TRAININGS_PATH)
-                        .header(HttpHeaders.AUTHORIZATION, basicHeader(TRAINEE_USERNAME))
+                        .principal(principal(TRAINEE_USERNAME))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CREATE_TRAINING_BODY))
                 .andExpect(status().isForbidden())
@@ -137,28 +127,25 @@ class TrainingControllerTest {
     }
 
     @Test
-    void trainingTypesAuthenticatesAndReturnsCatalog() throws Exception {
-        Credentials credentials = new Credentials(TRAINEE_USERNAME, PASSWORD);
-        when(facade.getTrainingTypes(credentials)).thenReturn(Map.of(TrainingType.YOGA, TYPE_ID));
+    void trainingTypesReturnsCatalog() throws Exception {
+        when(facade.getTrainingTypes()).thenReturn(Map.of(TrainingType.YOGA, TYPE_ID));
 
         MvcResult result = mockMvc.perform(get(TYPES_PATH)
-                        .header(HttpHeaders.AUTHORIZATION, basicHeader(TRAINEE_USERNAME)))
+                        .principal(principal(TRAINEE_USERNAME)))
                 .andExpect(status().isOk())
                 .andReturn();
 
         JsonNode first = json(result).get(FIRST_INDEX);
         assertEquals(TYPE_ID, first.path(FIELD_TRAINING_TYPE_ID).asLong());
         assertEquals(TYPE_NAME, first.path(FIELD_TRAINING_TYPE).asString());
-        verify(facade).getTrainingTypes(credentials);
+        verify(facade).getTrainingTypes();
     }
 
     private static JsonNode json(MvcResult result) throws Exception {
         return JSON.readTree(result.getResponse().getContentAsString());
     }
 
-    private static String basicHeader(String username) {
-        String token = Base64.getEncoder()
-                .encodeToString((username + CREDENTIALS_SEPARATOR + TrainingControllerTest.PASSWORD).getBytes(StandardCharsets.UTF_8));
-        return BASIC_PREFIX + token;
+    private static Principal principal(String username) {
+        return () -> username;
     }
 }

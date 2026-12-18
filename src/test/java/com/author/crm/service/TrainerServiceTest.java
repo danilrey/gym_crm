@@ -1,5 +1,6 @@
 package com.author.crm.service;
 
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.impl.TrainerServiceImpl;
 import com.author.crm.application.service.impl.TrainingTypeServiceImpl;
 import com.author.crm.application.service.impl.UsernameGenerator;
@@ -52,6 +53,7 @@ class TrainerServiceTest {
     private static final int GENERATED_PASSWORD_LENGTH = 10;
     private static final long PROFILE_ID = 1L;
     private static final long UNASSIGNED_TRAINER_ID = 2L;
+    private static final String HASHED_PREFIX = "hashed:";
 
     @Mock
     private TrainerDao trainerDao;
@@ -59,6 +61,8 @@ class TrainerServiceTest {
     private TrainingTypeDao trainingTypeDao;
     @Mock
     private UserDao userDao;
+    @Mock
+    private PasswordHasher passwordHasher;
     private TrainerServiceImpl trainerService;
 
     @BeforeEach
@@ -66,7 +70,8 @@ class TrainerServiceTest {
         trainerService = new TrainerServiceImpl(
                 trainerDao,
                 new UsernameGenerator(userDao),
-                new TrainingTypeServiceImpl(trainingTypeDao)
+                new TrainingTypeServiceImpl(trainingTypeDao),
+                passwordHasher
         );
     }
 
@@ -80,6 +85,7 @@ class TrainerServiceTest {
         assertSame(trainer, created);
         assertEquals(USERNAME, trainer.getUser().getUsername());
         assertEquals(GENERATED_PASSWORD_LENGTH, trainer.getUser().getPassword().length());
+        verify(passwordHasher).encode(trainer.getUser().getPassword());
         verify(trainerDao).create(trainer);
     }
 
@@ -192,6 +198,8 @@ class TrainerServiceTest {
 
     private void mockDefaultCreation() {
         when(trainingTypeDao.existsByType(YOGA_TYPE)).thenReturn(true);
+        when(passwordHasher.encode(any(String.class)))
+                .thenAnswer(invocation -> HASHED_PREFIX + invocation.getArgument(0));
         when(trainerDao.create(any(Trainer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }

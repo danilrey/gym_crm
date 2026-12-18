@@ -1,5 +1,12 @@
 package com.author.crm.facade;
 
+import com.author.crm.application.facade.Facade;
+import com.author.crm.application.security.AuthenticationService;
+import com.author.crm.application.service.TraineeService;
+import com.author.crm.application.service.TrainerService;
+import com.author.crm.application.service.TrainingService;
+import com.author.crm.application.service.TrainingTypeService;
+import com.author.crm.application.service.UserAccountService;
 import com.author.crm.domain.exception.AccessDeniedException;
 import com.author.crm.domain.exception.AuthenticationException;
 import com.author.crm.domain.model.Credentials;
@@ -9,16 +16,9 @@ import com.author.crm.domain.model.Trainer;
 import com.author.crm.domain.model.TrainerTrainingCriteria;
 import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
-import com.author.crm.application.facade.Facade;
-import com.author.crm.application.service.AuthenticationService;
-import com.author.crm.application.service.TraineeService;
-import com.author.crm.application.service.TrainerService;
-import com.author.crm.application.service.TrainingService;
-import com.author.crm.application.service.TrainingTypeService;
-import com.author.crm.application.service.UserAccountService;
+import com.author.crm.domain.model.UserRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,8 +27,14 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class FacadeTest {
@@ -40,9 +46,11 @@ class FacadeTest {
     private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid credentials";
     private static final String USERNAME = "Test.User";
     private static final String PASSWORD = "password";
+    private static final String JWT_TOKEN = "jwt.token.value";
     private static final Credentials CREDENTIALS = new Credentials(USERNAME, PASSWORD);
     private static final LocalDate FROM = LocalDate.of(2026, 1, 1);
     private static final LocalDate TO = LocalDate.of(2026, 1, 31);
+    private static final long SPECIALIZATION_ID = 1L;
 
     @Mock
     private TraineeService traineeService;
@@ -74,10 +82,10 @@ class FacadeTest {
     @Test
     void createTrainerBySpecializationIdResolvesTypeAndDelegatesToService() {
         Trainer trainer = new Trainer();
-        when(trainingTypeService.getById(1L)).thenReturn(TrainingType.YOGA);
+        when(trainingTypeService.getById(SPECIALIZATION_ID)).thenReturn(TrainingType.YOGA);
         when(trainerService.create(trainer)).thenReturn(trainer);
 
-        Trainer result = facade.createTrainer(trainer, 1L);
+        Trainer result = facade.createTrainer(trainer, SPECIALIZATION_ID);
 
         assertSame(trainer, result);
         assertEquals(TrainingType.YOGA, trainer.getSpecialization());
@@ -96,32 +104,24 @@ class FacadeTest {
     }
 
     @Test
+    void issueTokenDelegatesToAuthenticationService() {
+        when(authenticationService.issueToken(USERNAME, UserRole.TRAINEE)).thenReturn(JWT_TOKEN);
+
+        String token = facade.issueToken(USERNAME, UserRole.TRAINEE);
+
+        assertEquals(JWT_TOKEN, token);
+        verify(authenticationService).issueToken(USERNAME, UserRole.TRAINEE);
+    }
+
+    @Test
     void getTrainingTypesDelegatesToService() {
-        Map<TrainingType, Long> types = Map.of(TrainingType.YOGA, 1L);
+        Map<TrainingType, Long> types = Map.of(TrainingType.YOGA, SPECIALIZATION_ID);
         when(trainingTypeService.selectAllWithIds()).thenReturn(types);
 
-        Map<TrainingType, Long> result = facade.getTrainingTypes(CREDENTIALS);
+        Map<TrainingType, Long> result = facade.getTrainingTypes();
 
         assertSame(types, result);
-        verify(authenticationService).validateCredentials(CREDENTIALS);
-    }
-
-    @Test
-    void matchTraineeCredentialsDelegatesToService() {
-        when(authenticationService.authenticateTrainee(CREDENTIALS)).thenReturn(true);
-
-        boolean result = facade.matchTraineeCredentials(CREDENTIALS);
-
-        assertTrue(result);
-    }
-
-    @Test
-    void matchTrainerCredentialsDelegatesToService() {
-        when(authenticationService.authenticateTrainer(CREDENTIALS)).thenReturn(true);
-
-        boolean result = facade.matchTrainerCredentials(CREDENTIALS);
-
-        assertTrue(result);
+        verify(trainingTypeService).selectAllWithIds();
     }
 
     @Test
@@ -143,10 +143,13 @@ class FacadeTest {
     }
 
     @Test
-    void loginValidatesCredentials() {
-        facade.login(USERNAME, PASSWORD);
+    void loginDelegatesToAuthenticationServiceAndReturnsToken() {
+        when(authenticationService.authenticate(USERNAME, PASSWORD)).thenReturn(JWT_TOKEN);
 
-        verify(authenticationService).validateCredentials(CREDENTIALS);
+        String result = facade.login(USERNAME, PASSWORD);
+
+        assertEquals(JWT_TOKEN, result);
+        verify(authenticationService).authenticate(USERNAME, PASSWORD);
     }
 
     @Test
@@ -154,12 +157,10 @@ class FacadeTest {
         Trainer trainer = new Trainer();
         when(trainerService.selectByUsername(USERNAME)).thenReturn(trainer);
 
-        Trainer result = facade.selectTrainerProfile(CREDENTIALS);
+        Trainer result = facade.selectTrainerProfile(USERNAME);
 
         assertSame(trainer, result);
-        InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
-        order.verify(trainerService).selectByUsername(USERNAME);
+        verify(trainerService).selectByUsername(USERNAME);
     }
 
     @Test
@@ -167,12 +168,10 @@ class FacadeTest {
         Trainee trainee = new Trainee();
         when(traineeService.selectByUsername(USERNAME)).thenReturn(trainee);
 
-        Trainee result = facade.selectTraineeProfile(CREDENTIALS);
+        Trainee result = facade.selectTraineeProfile(USERNAME);
 
         assertSame(trainee, result);
-        InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(traineeService).selectByUsername(USERNAME);
+        verify(traineeService).selectByUsername(USERNAME);
     }
 
     @Test
@@ -180,12 +179,10 @@ class FacadeTest {
         Trainer trainer = new Trainer();
         when(trainerService.updateByUsername(USERNAME, trainer)).thenReturn(trainer);
 
-        Trainer result = facade.updateTrainer(CREDENTIALS, trainer);
+        Trainer result = facade.updateTrainer(USERNAME, trainer);
 
         assertSame(trainer, result);
-        InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
-        order.verify(trainerService).updateByUsername(USERNAME, trainer);
+        verify(trainerService).updateByUsername(USERNAME, trainer);
     }
 
     @Test
@@ -193,39 +190,31 @@ class FacadeTest {
         Trainee trainee = new Trainee();
         when(traineeService.updateByUsername(USERNAME, trainee)).thenReturn(trainee);
 
-        Trainee result = facade.updateTrainee(CREDENTIALS, trainee);
+        Trainee result = facade.updateTrainee(USERNAME, trainee);
 
         assertSame(trainee, result);
-        InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(traineeService).updateByUsername(USERNAME, trainee);
+        verify(traineeService).updateByUsername(USERNAME, trainee);
     }
 
     @Test
     void activateDeactivateTraineeDelegatesToService() {
-        facade.activateDeactivateTrainee(CREDENTIALS, false);
+        facade.activateDeactivateTrainee(USERNAME, false);
 
-        InOrder order = inOrder(authenticationService, userAccountService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(userAccountService).activateDeactivate(USERNAME, false);
+        verify(userAccountService).activateDeactivate(USERNAME, false);
     }
 
     @Test
     void activateDeactivateTrainerDelegatesToService() {
-        facade.activateDeactivateTrainer(CREDENTIALS, false);
+        facade.activateDeactivateTrainer(USERNAME, false);
 
-        InOrder order = inOrder(authenticationService, userAccountService);
-        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
-        order.verify(userAccountService).activateDeactivate(USERNAME, false);
+        verify(userAccountService).activateDeactivate(USERNAME, false);
     }
 
     @Test
     void deleteTraineeDelegatesToService() {
-        facade.deleteTrainee(CREDENTIALS);
+        facade.deleteTrainee(USERNAME);
 
-        InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(traineeService).deleteByUsername(USERNAME);
+        verify(traineeService).deleteByUsername(USERNAME);
     }
 
     @Test
@@ -234,12 +223,10 @@ class FacadeTest {
         TraineeTrainingCriteria criteria = new TraineeTrainingCriteria(FROM, TO, TRAINER_NAME, TRAINING_TYPE);
         when(trainingService.getTraineeTrainings(USERNAME, criteria)).thenReturn(trainings);
 
-        List<Training> result = facade.getTraineeTrainings(CREDENTIALS, criteria);
+        List<Training> result = facade.getTraineeTrainings(USERNAME, criteria);
 
         assertSame(trainings, result);
-        InOrder order = inOrder(authenticationService, trainingService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(trainingService).getTraineeTrainings(USERNAME, criteria);
+        verify(trainingService).getTraineeTrainings(USERNAME, criteria);
     }
 
     @Test
@@ -248,12 +235,10 @@ class FacadeTest {
         TrainerTrainingCriteria criteria = new TrainerTrainingCriteria(FROM, TO, TRAINEE_NAME);
         when(trainingService.getTrainerTrainings(USERNAME, criteria)).thenReturn(trainings);
 
-        List<Training> result = facade.getTrainerTrainings(CREDENTIALS, criteria);
+        List<Training> result = facade.getTrainerTrainings(USERNAME, criteria);
 
         assertSame(trainings, result);
-        InOrder order = inOrder(authenticationService, trainingService);
-        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
-        order.verify(trainingService).getTrainerTrainings(USERNAME, criteria);
+        verify(trainingService).getTrainerTrainings(USERNAME, criteria);
     }
 
     @Test
@@ -261,12 +246,10 @@ class FacadeTest {
         Training training = new Training();
         when(trainingService.createForTrainer(USERNAME, training)).thenReturn(training);
 
-        Training result = facade.addTraining(CREDENTIALS, training);
+        Training result = facade.addTraining(USERNAME, training);
 
         assertSame(training, result);
-        InOrder order = inOrder(authenticationService, trainingService);
-        order.verify(authenticationService).validateTrainerCredentials(CREDENTIALS);
-        order.verify(trainingService).createForTrainer(USERNAME, training);
+        verify(trainingService).createForTrainer(USERNAME, training);
     }
 
     @Test
@@ -274,12 +257,10 @@ class FacadeTest {
         List<Trainer> trainers = List.of(new Trainer());
         when(trainerService.getUnassignedTrainersForTrainee(USERNAME)).thenReturn(trainers);
 
-        List<Trainer> result = facade.getUnassignedTrainersForTrainee(CREDENTIALS);
+        List<Trainer> result = facade.getUnassignedTrainersForTrainee(USERNAME);
 
         assertSame(trainers, result);
-        InOrder order = inOrder(authenticationService, trainerService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(trainerService).getUnassignedTrainersForTrainee(USERNAME);
+        verify(trainerService).getUnassignedTrainersForTrainee(USERNAME);
     }
 
     @Test
@@ -288,30 +269,16 @@ class FacadeTest {
         List<Trainer> trainers = List.of(new Trainer());
         when(traineeService.updateTraineeTrainersList(USERNAME, usernames)).thenReturn(trainers);
 
-        List<Trainer> result = facade.updateTraineeTrainersList(CREDENTIALS, usernames);
+        List<Trainer> result = facade.updateTraineeTrainersList(USERNAME, usernames);
 
         assertSame(trainers, result);
-        InOrder order = inOrder(authenticationService, traineeService);
-        order.verify(authenticationService).validateTraineeCredentials(CREDENTIALS);
-        order.verify(traineeService).updateTraineeTrainersList(USERNAME, usernames);
-    }
-
-    @Test
-    void invalidCredentialsPreventTrainingCreation() {
-        Training training = new Training();
-        doThrow(new AuthenticationException(INVALID_CREDENTIALS_MESSAGE))
-                .when(authenticationService).validateTrainerCredentials(CREDENTIALS);
-
-        assertThrows(AuthenticationException.class, () -> facade.addTraining(CREDENTIALS, training));
-        verifyNoInteractions(trainingService);
+        verify(traineeService).updateTraineeTrainersList(USERNAME, usernames);
     }
 
     @Test
     void requireOwnerAllowsMatchingUserAndRejectsMismatchWithAccessDenied() {
-        assertDoesNotThrow(() -> facade.requireOwner(CREDENTIALS, USERNAME));
-        verifyNoInteractions(authenticationService);
-
-        assertThrows(AccessDeniedException.class, () -> facade.requireOwner(CREDENTIALS, ASSIGNED_TRAINER_USERNAME));
-        verify(authenticationService).validateCredentials(CREDENTIALS);
+        assertDoesNotThrow(() -> facade.requireOwner(USERNAME, USERNAME));
+        assertThrows(AccessDeniedException.class, () -> facade.requireOwner(USERNAME, ASSIGNED_TRAINER_USERNAME));
+        assertThrows(AccessDeniedException.class, () -> facade.requireOwner(null, USERNAME));
     }
 }

@@ -6,6 +6,7 @@ import com.author.crm.domain.exception.ResourceNotFoundException;
 import com.author.crm.domain.model.Trainee;
 import com.author.crm.domain.model.Trainer;
 import com.author.crm.domain.model.User;
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.TraineeService;
 import com.author.crm.application.util.CredentialGenerator;
 import com.author.crm.domain.validation.ValidationUtils;
@@ -31,11 +32,16 @@ public class TraineeServiceImpl implements TraineeService {
     private final TraineeDao dao;
     private final TrainerDao trainerDao;
     private final UsernameGenerator usernameGenerator;
+    private final PasswordHasher passwordHasher;
 
-    public TraineeServiceImpl(TraineeDao dao, TrainerDao trainerDao, UsernameGenerator usernameGenerator) {
+    public TraineeServiceImpl(TraineeDao dao,
+                              TrainerDao trainerDao,
+                              UsernameGenerator usernameGenerator,
+                              PasswordHasher passwordHasher) {
         this.dao = dao;
         this.trainerDao = trainerDao;
         this.usernameGenerator = usernameGenerator;
+        this.passwordHasher = passwordHasher;
     }
 
     @Override
@@ -49,11 +55,15 @@ public class TraineeServiceImpl implements TraineeService {
                 traineeUser.getFirstName(),
                 traineeUser.getLastName(),
                 username -> {
+                    String rawPassword = CredentialGenerator.password();
                     traineeUser.setUsername(username);
-                    traineeUser.setPassword(CredentialGenerator.password());
+                    traineeUser.setPassword(passwordHasher.encode(rawPassword));
                     LOG.info("Creating trainee profile: {}", username);
 
-                    return dao.create(trainee);
+                    Trainee created = dao.create(trainee);
+                    created.getUser().setPassword(rawPassword);
+
+                    return created;
                 }
         );
     }

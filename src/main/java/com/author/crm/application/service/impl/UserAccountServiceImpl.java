@@ -1,5 +1,6 @@
 package com.author.crm.application.service.impl;
 
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.UserAccountService;
 import com.author.crm.domain.dao.UserDao;
 import com.author.crm.domain.exception.AuthenticationException;
@@ -18,13 +19,16 @@ public class UserAccountServiceImpl implements UserAccountService {
     private static final Logger LOG = LoggerFactory.getLogger(UserAccountServiceImpl.class);
     private static final String USER_NOT_FOUND_TEMPLATE = "User not found: %s";
     private static final String INVALID_CREDENTIALS_TEMPLATE = "Invalid user credentials for username: %s";
+    private static final String OLD_PASSWORD_MISMATCH_TEMPLATE = "Old password does not match for %s: %s";
     private static final String PROFILE_TYPE = "user";
     private static final String PROFILE_TYPE_DISPLAY_NAME = "User";
 
     private final UserDao userDao;
+    private final PasswordHasher passwordHasher;
 
-    public UserAccountServiceImpl(UserDao userDao) {
+    public UserAccountServiceImpl(UserDao userDao, PasswordHasher passwordHasher) {
         this.userDao = userDao;
+        this.passwordHasher = passwordHasher;
     }
 
     @Override
@@ -43,10 +47,12 @@ public class UserAccountServiceImpl implements UserAccountService {
                     return new AuthenticationException(INVALID_CREDENTIALS_TEMPLATE.formatted(username));
                 });
 
-        ValidationUtils.validateOldPassword(username, PROFILE_TYPE, credentials.password(), user.getPassword());
+        if (credentials.password() == null || !passwordHasher.matches(credentials.password(), user.getPassword())) {
+            throw new AuthenticationException(OLD_PASSWORD_MISMATCH_TEMPLATE.formatted(PROFILE_TYPE, username));
+        }
         ValidationUtils.validatePassword(newPassword);
 
-        user.setPassword(newPassword);
+        user.setPassword(passwordHasher.encode(newPassword));
         userDao.update(user);
         LOG.info("Password successfully changed for user: {}", username);
     }

@@ -1,6 +1,7 @@
 package com.author.crm.presentation.advice;
 
 import com.author.crm.domain.exception.AccessDeniedException;
+import com.author.crm.domain.exception.AccountLockedException;
 import com.author.crm.domain.exception.ActiveStatusConflictException;
 import com.author.crm.domain.exception.AuthenticationException;
 import com.author.crm.domain.exception.ResourceNotFoundException;
@@ -38,6 +39,8 @@ class RestExceptionHandlerTest {
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final String TRANSACTION_ID = "tx-12345";
     private static final String TEST_AUTH = "/test/auth";
+    private static final String TEST_LOCKED = "/test/locked";
+    private static final String ACCOUNT_LOCKED = "Account locked";
     private static final String INVALID_OR_MISSING_CREDENTIALS = "Invalid or missing credentials";
     private static final String DETAIL = "detail";
     private static final String TRANSACTION_ID_PARAM = "transactionId";
@@ -98,6 +101,15 @@ class RestExceptionHandlerTest {
         assertEquals(TRANSACTION_ID, body.path(TRANSACTION_ID_PARAM).asString());
         assertEquals(INVALID_OR_MISSING_CREDENTIALS,
                 result.getRequest().getAttribute(RestTransactionFilter.RESPONSE_MESSAGE));
+    }
+
+    @Test
+    void mapsAccountLockedExceptionToTooManyRequests() throws Exception {
+        MvcResult result = mockMvc.perform(get(TEST_LOCKED))
+                .andExpect(status().isTooManyRequests())
+                .andReturn();
+
+        assertEquals(ACCOUNT_LOCKED, json(result).path(DETAIL).asString());
     }
 
     @Test
@@ -195,6 +207,11 @@ class RestExceptionHandlerTest {
         @GetMapping(TEST_AUTH)
         void auth() {
             throw new AuthenticationException(BAD_CREDENTIALS);
+        }
+
+        @GetMapping(TEST_LOCKED)
+        void locked() {
+            throw new AccountLockedException(ACCOUNT_LOCKED);
         }
 
         @GetMapping(TEST_FORBIDDEN)

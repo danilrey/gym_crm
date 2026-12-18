@@ -47,6 +47,14 @@ public final class RestRequests {
             @NotNull @Positive Long specialization) {
     }
 
+    @Schema(description = "Request payload for user login")
+    public record Login(
+            @Schema(description = "Account username", example = "Ada.Smith")
+            @NotBlank @Size(max = COLUMN_LENGTH) String username,
+            @Schema(description = "Account password")
+            @NotBlank @Size(max = COLUMN_LENGTH) String password) {
+    }
+
     @Schema(description = "Request payload for changing password")
     public record PasswordChange(
             @Schema(description = "Account username", example = "Ada.Smith")

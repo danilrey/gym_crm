@@ -1,5 +1,6 @@
 package com.author.crm.service;
 
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.impl.UserAccountServiceImpl;
 import com.author.crm.domain.dao.UserDao;
 import com.author.crm.domain.exception.ActiveStatusConflictException;
@@ -32,36 +33,43 @@ class UserAccountServiceTest {
     private static final String USERNAME = "Jane.Doe";
     private static final String MISSING_USERNAME = "Missing.User";
     private static final String OLD_PASSWORD = "oldSecret";
+    private static final String ENCODED_OLD_PASSWORD = "encoded:oldSecret";
     private static final String WRONG_OLD_PASSWORD = "wrongSecret";
     private static final String NEW_PASSWORD = "newSecret123";
+    private static final String ENCODED_NEW_PASSWORD = "encoded:newSecret123";
     private static final String BLANK_PASSWORD = "   ";
 
     @Mock
     private UserDao userDao;
+    @Mock
+    private PasswordHasher passwordHasher;
 
     private UserAccountServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new UserAccountServiceImpl(userDao);
+        service = new UserAccountServiceImpl(userDao, passwordHasher);
     }
 
     @Test
     void changePasswordUpdatesUserWhenOldPasswordMatches() {
-        User user = new User(1L, FIRST_NAME, LAST_NAME, USERNAME, OLD_PASSWORD, true);
+        User user = new User(1L, FIRST_NAME, LAST_NAME, USERNAME, ENCODED_OLD_PASSWORD, true);
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(passwordHasher.matches(OLD_PASSWORD, ENCODED_OLD_PASSWORD)).thenReturn(true);
+        when(passwordHasher.encode(NEW_PASSWORD)).thenReturn(ENCODED_NEW_PASSWORD);
 
         service.changePassword(new Credentials(USERNAME, OLD_PASSWORD), NEW_PASSWORD);
 
-        assertEquals(NEW_PASSWORD, user.getPassword());
+        assertEquals(ENCODED_NEW_PASSWORD, user.getPassword());
         verify(userDao).update(user);
     }
 
     @Test
     void changePasswordThrowsAuthenticationExceptionWhenUserMissingOrOldPasswordMismatches() {
-        User user = new User(1L, FIRST_NAME, LAST_NAME, USERNAME, OLD_PASSWORD, true);
+        User user = new User(1L, FIRST_NAME, LAST_NAME, USERNAME, ENCODED_OLD_PASSWORD, true);
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
         when(userDao.findByUsername(MISSING_USERNAME)).thenReturn(Optional.empty());
+        when(passwordHasher.matches(WRONG_OLD_PASSWORD, ENCODED_OLD_PASSWORD)).thenReturn(false);
 
         assertThrows(AuthenticationException.class,
                 () -> service.changePassword(null, NEW_PASSWORD));
@@ -74,8 +82,9 @@ class UserAccountServiceTest {
 
     @Test
     void changePasswordThrowsValidationExceptionWhenNewPasswordBlank() {
-        User user = new User(1L, FIRST_NAME, LAST_NAME, USERNAME, OLD_PASSWORD, true);
+        User user = new User(1L, FIRST_NAME, LAST_NAME, USERNAME, ENCODED_OLD_PASSWORD, true);
         when(userDao.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(passwordHasher.matches(OLD_PASSWORD, ENCODED_OLD_PASSWORD)).thenReturn(true);
 
         assertThrows(ValidationException.class,
                 () -> service.changePassword(new Credentials(USERNAME, OLD_PASSWORD), BLANK_PASSWORD));

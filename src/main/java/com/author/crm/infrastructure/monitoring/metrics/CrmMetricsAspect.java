@@ -1,5 +1,6 @@
 package com.author.crm.infrastructure.monitoring.metrics;
 
+import com.author.crm.domain.exception.AccountLockedException;
 import com.author.crm.domain.exception.AuthenticationException;
 import com.author.crm.domain.model.Training;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class CrmMetricsAspect {
     private static final String TRAINING_RESULT_PARAM = "result";
-    private static final String AUTHENTICATED_RESULT_PARAM = "authenticated";
 
     private final CrmMetricsRecorder metricsRecorder;
 
@@ -37,12 +37,8 @@ public class CrmMetricsAspect {
     public void trainingCreation() {
     }
 
-    @Pointcut("execution(* com.author.crm.application.service.AuthenticationService.validate*(..))")
-    public void authenticationValidation() {
-    }
-
-    @Pointcut("execution(boolean com.author.crm.application.service.AuthenticationService.authenticate*(..))")
-    public void authenticationCheck() {
+    @Pointcut("execution(* com.author.crm.application.security.AuthenticationService.authenticate(..))")
+    public void authenticationAttempt() {
     }
 
     @Around("facadeOperations()")
@@ -78,22 +74,17 @@ public class CrmMetricsAspect {
         }
     }
 
-    @Around("authenticationValidation()")
-    public Object countAuthenticationValidation(ProceedingJoinPoint joinPoint) throws Throwable {
+    @Around("authenticationAttempt()")
+    public Object countAuthenticationAttempt(ProceedingJoinPoint joinPoint) throws Throwable {
         try {
             Object result = joinPoint.proceed();
             metricsRecorder.recordAuthenticationAttempt(true);
 
             return result;
-        } catch (AuthenticationException exception) {
+        } catch (AuthenticationException | AccountLockedException exception) {
             metricsRecorder.recordAuthenticationAttempt(false);
 
             throw exception;
         }
-    }
-
-    @AfterReturning(pointcut = "authenticationCheck()", returning = AUTHENTICATED_RESULT_PARAM, argNames = AUTHENTICATED_RESULT_PARAM)
-    public void countAuthenticationCheck(boolean authenticated) {
-        metricsRecorder.recordAuthenticationAttempt(authenticated);
     }
 }

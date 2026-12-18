@@ -35,7 +35,7 @@ public class RestTransactionFilter extends OncePerRequestFilter {
     private static final String NON_JSON_BODY = "<non-json body>";
     private static final String EMPTY_QUERY = "";
     private static final JsonMapper JSON_MAPPER = JsonMapper.shared();
-    private static final Set<String> SENSITIVE_FIELDS = Set.of("password", "oldPassword", "newPassword");
+    private static final Set<String> SENSITIVE_FIELDS = Set.of("password", "oldPassword", "newPassword", "token");
     private static final List<String> QUERY_FIELDS = List.of(
             "username", "periodFrom", "periodTo", "traineeName", "trainerName", "trainingType");
 

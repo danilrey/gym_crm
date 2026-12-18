@@ -17,6 +17,7 @@ import java.util.Map;
 public final class RestMapper {
     private static final String FULL_NAME = "%s %s";
     private static final String UNKNOWN_TRAINING_TYPE_TEMPLATE = "Unknown training type: %s";
+    private static final String TOKEN_TYPE_BEARER = "Bearer";
 
     private RestMapper() {
     }
@@ -67,8 +68,12 @@ public final class RestMapper {
         return request.trainers().stream().map(RestRequests.TrainerAssignment::trainerUsername).toList();
     }
 
-    public static RestResponses.Credentials credentials(User user) {
-        return new RestResponses.Credentials(user.getUsername(), user.getPassword());
+    public static RestResponses.Credentials credentials(User user, String token) {
+        return new RestResponses.Credentials(user.getUsername(), user.getPassword(), token, TOKEN_TYPE_BEARER);
+    }
+
+    public static RestResponses.AuthToken authToken(String token) {
+        return new RestResponses.AuthToken(token, TOKEN_TYPE_BEARER);
     }
 
     public static List<RestResponses.TrainingTypeReference> trainingTypes(Map<TrainingType, Long> types) {

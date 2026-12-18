@@ -5,6 +5,7 @@ import com.author.crm.domain.exception.ResourceNotFoundException;
 import com.author.crm.domain.model.Trainer;
 import com.author.crm.domain.model.TrainingType;
 import com.author.crm.domain.model.User;
+import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.TrainerService;
 import com.author.crm.application.service.TrainingTypeService;
 import com.author.crm.application.util.CredentialGenerator;
@@ -25,11 +26,16 @@ public class TrainerServiceImpl implements TrainerService {
     private final TrainerDao dao;
     private final UsernameGenerator usernameGenerator;
     private final TrainingTypeService trainingTypeService;
+    private final PasswordHasher passwordHasher;
 
-    public TrainerServiceImpl(TrainerDao dao, UsernameGenerator usernameGenerator, TrainingTypeService trainingTypeService) {
+    public TrainerServiceImpl(TrainerDao dao,
+                              UsernameGenerator usernameGenerator,
+                              TrainingTypeService trainingTypeService,
+                              PasswordHasher passwordHasher) {
         this.dao = dao;
         this.usernameGenerator = usernameGenerator;
         this.trainingTypeService = trainingTypeService;
+        this.passwordHasher = passwordHasher;
     }
 
     @Override
@@ -44,11 +50,15 @@ public class TrainerServiceImpl implements TrainerService {
                 trainerUser.getFirstName(),
                 trainerUser.getLastName(),
                 username -> {
+                    String rawPassword = CredentialGenerator.password();
                     trainerUser.setUsername(username);
-                    trainerUser.setPassword(CredentialGenerator.password());
+                    trainerUser.setPassword(passwordHasher.encode(rawPassword));
                     LOG.info("Creating trainer profile: {}", username);
 
-                    return dao.create(trainer);
+                    Trainer created = dao.create(trainer);
+                    created.getUser().setPassword(rawPassword);
+
+                    return created;
                 }
         );
     }

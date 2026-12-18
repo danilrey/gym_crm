@@ -47,16 +47,24 @@ docker exec -it gym-crm-app sh
 
 **REST API check (store & retrieve data):**
 ```bash
-# Register a trainee (returns username and password)
+# Register a trainee (returns username, password, and JWT Bearer token)
 curl -X POST http://localhost:8080/api/trainees \
   -H "Content-Type: application/json" \
   -d '{"firstName":"Ada","lastName":"Smith","dateOfBirth":"1998-06-15","address":"Main Street 10"}'
 
+# Login with username and password (returns JWT Bearer token)
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"<username>","password":"<password>"}'
+
 # Retrieve trainee profile
-curl -u "<username>:<password>" "http://localhost:8080/api/trainees?username=<username>"
+curl -H "Authorization: Bearer <token>" "http://localhost:8080/api/trainees?username=<username>"
 
 # List seeded training types
-curl -u "<username>:<password>" http://localhost:8080/api/training-types
+curl -H "Authorization: Bearer <token>" http://localhost:8080/api/training-types
+
+# Logout (revokes the current JWT token)
+curl -X POST -H "Authorization: Bearer <token>" http://localhost:8080/api/auth/logout
 ```
 
 ## 4. Stop, Restart, and Clean Up
