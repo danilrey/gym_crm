@@ -107,6 +107,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/trainees/**").hasRole(UserRole.TRAINEE.getRoleName())
                         .requestMatchers("/api/trainers/**").hasRole(UserRole.TRAINER.getRoleName())
                         .requestMatchers(HttpMethod.POST, "/api/trainings").hasRole(UserRole.TRAINER.getRoleName())
+                        .requestMatchers(HttpMethod.DELETE, "/api/trainings/*").hasRole(UserRole.TRAINER.getRoleName())
                         .anyRequest().authenticated())
                 .logout(logout -> logout
                         .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/logout"))

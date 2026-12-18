@@ -1,5 +1,6 @@
 package com.author.crm.infrastructure.security.filter;
 
+import com.author.crm.application.security.BruteForceProtector;
 import com.author.crm.application.security.JwtClaims;
 import com.author.crm.application.security.JwtTokenProvider;
 import com.author.crm.application.security.TokenRevocationService;
@@ -8,34 +9,28 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-    private static final Logger LOG = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
-
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenRevocationService tokenRevocationService;
-    private final UserDetailsService userDetailsService;
+    private final BruteForceProtector bruteForceProtector;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider,
                                    TokenRevocationService tokenRevocationService,
-                                   UserDetailsService userDetailsService) {
+                                   BruteForceProtector bruteForceProtector) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.tokenRevocationService = tokenRevocationService;
-        this.userDetailsService = userDetailsService;
+        this.bruteForceProtector = bruteForceProtector;
     }
 
     @Override
@@ -46,6 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             BearerTokenResolver.resolve(request)
                     .flatMap(jwtTokenProvider::parseToken)
                     .filter(claims -> !tokenRevocationService.isRevoked(claims.tokenId()))
+                    .filter(claims -> !bruteForceProtector.isBlocked(claims.username()))
                     .ifPresent(claims -> authenticate(request, claims));
         }
 
@@ -53,18 +49,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(HttpServletRequest request, JwtClaims claims) {
-        try {
-            UserDetails userDetails = userDetailsService.loadUserByUsername(claims.username());
-            UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
-                    userDetails,
-                    null,
-                    userDetails.getAuthorities()
-            );
+        List<SimpleGrantedAuthority> authorities = claims.roles().stream()
+                .map(SimpleGrantedAuthority::new)
+                .toList();
+        UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
+                claims.username(),
+                null,
+                authorities
+        );
 
-            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-        } catch (UsernameNotFoundException | LockedException exception) {
-            LOG.debug("Rejected JWT authentication for user {}: {}", claims.username(), exception.getMessage());
-        }
+        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 }

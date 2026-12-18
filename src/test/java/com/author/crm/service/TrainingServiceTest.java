@@ -20,6 +20,7 @@ import com.author.crm.application.service.impl.TrainerServiceImpl;
 import com.author.crm.application.service.impl.TrainingServiceImpl;
 import com.author.crm.application.service.impl.TrainingTypeServiceImpl;
 import com.author.crm.application.service.impl.UsernameGenerator;
+import com.author.crm.application.workload.TrainerWorkloadNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -74,15 +75,18 @@ class TrainingServiceTest {
     private UserDao userDao;
     @Mock
     private PasswordHasher passwordHasher;
+    @Mock
+    private TrainerWorkloadNotifier workloadNotifier;
     private TrainingServiceImpl service;
 
     @BeforeEach
     void setUp() {
         TrainingTypeServiceImpl trainingTypeService = new TrainingTypeServiceImpl(trainingTypeDao);
         UsernameGenerator usernameGenerator = new UsernameGenerator(userDao);
-        TraineeServiceImpl traineeService = new TraineeServiceImpl(traineeDao, trainerDao, usernameGenerator, passwordHasher);
+        TraineeServiceImpl traineeService = new TraineeServiceImpl(
+                traineeDao, trainerDao, trainingDao, usernameGenerator, passwordHasher, workloadNotifier);
         TrainerServiceImpl trainerService = new TrainerServiceImpl(trainerDao, usernameGenerator, trainingTypeService, passwordHasher);
-        service = new TrainingServiceImpl(trainingDao, traineeService, trainerService, trainingTypeService);
+        service = new TrainingServiceImpl(trainingDao, traineeService, trainerService, trainingTypeService, workloadNotifier);
     }
 
     @Test
@@ -148,6 +152,7 @@ class TrainingServiceTest {
 
         assertSame(persisted, created);
         verify(trainingDao).create(requested);
+        verify(workloadNotifier).notifyTrainingAdded(persisted);
     }
 
     @Test
@@ -253,7 +258,38 @@ class TrainingServiceTest {
         when(trainerDao.findByUsername(TRAINER_USERNAME)).thenReturn(Optional.of(trainer()));
 
         assertThrows(AccessDeniedException.class, () -> service.createForTrainer("Other.Trainer", training));
-        verifyNoInteractions(traineeDao, trainingDao);
+        verifyNoInteractions(traineeDao, trainingDao, workloadNotifier);
+    }
+
+    @Test
+    void deletesTrainingAndNotifiesWorkloadForOwningTrainer() {
+        Training training = training(TRAINING_ID);
+        when(trainingDao.findById(TRAINING_ID)).thenReturn(Optional.of(training));
+        when(trainingDao.deleteById(TRAINING_ID)).thenReturn(true);
+
+        service.deleteForTrainer(TRAINER_USERNAME, TRAINING_ID);
+
+        verify(trainingDao).deleteById(TRAINING_ID);
+        verify(workloadNotifier).notifyTrainingDeleted(training);
+    }
+
+    @Test
+    void rejectsDeleteByDifferentTrainerWithoutDeletingOrNotifying() {
+        Training training = training(TRAINING_ID);
+        when(trainingDao.findById(TRAINING_ID)).thenReturn(Optional.of(training));
+
+        assertThrows(AccessDeniedException.class, () -> service.deleteForTrainer("Other.Trainer", TRAINING_ID));
+        verify(trainingDao, never()).deleteById(any());
+        verifyNoInteractions(workloadNotifier);
+    }
+
+    @Test
+    void throwsWhenDeletingMissingTraining() {
+        when(trainingDao.findById(MISSING_TRAINING_ID)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> service.deleteForTrainer(TRAINER_USERNAME, MISSING_TRAINING_ID));
+        verify(trainingDao, never()).deleteById(any());
+        verifyNoInteractions(workloadNotifier);
     }
 
     private Training training(Long id) {

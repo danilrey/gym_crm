@@ -134,6 +134,11 @@ public class Facade {
         return trainingService.createForTrainer(username, training);
     }
 
+    @Transactional
+    public void deleteTraining(String username, Long trainingId) {
+        trainingService.deleteForTrainer(username, trainingId);
+    }
+
     public List<Trainer> getUnassignedTrainersForTrainee(String username) {
         return trainerService.getUnassignedTrainersForTrainee(username);
     }

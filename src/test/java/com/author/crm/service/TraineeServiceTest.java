@@ -3,12 +3,15 @@ package com.author.crm.service;
 import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.impl.TraineeServiceImpl;
 import com.author.crm.application.service.impl.UsernameGenerator;
+import com.author.crm.application.workload.TrainerWorkloadNotifier;
 import com.author.crm.domain.dao.TraineeDao;
 import com.author.crm.domain.dao.TrainerDao;
+import com.author.crm.domain.dao.TrainingDao;
 import com.author.crm.domain.dao.UserDao;
 import com.author.crm.domain.exception.ValidationException;
 import com.author.crm.domain.model.Trainee;
 import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,14 +72,19 @@ class TraineeServiceTest {
     @Mock
     private TrainerDao trainerDao;
     @Mock
+    private TrainingDao trainingDao;
+    @Mock
     private UserDao userDao;
     @Mock
     private PasswordHasher passwordHasher;
+    @Mock
+    private TrainerWorkloadNotifier workloadNotifier;
     private TraineeServiceImpl traineeService;
 
     @BeforeEach
     void setUp() {
-        traineeService = new TraineeServiceImpl(traineeDao, trainerDao, new UsernameGenerator(userDao), passwordHasher);
+        traineeService = new TraineeServiceImpl(
+                traineeDao, trainerDao, trainingDao, new UsernameGenerator(userDao), passwordHasher, workloadNotifier);
     }
 
     @Test
@@ -136,7 +144,7 @@ class TraineeServiceTest {
         verify(traineeDao).update(trainee);
         verify(traineeDao).deleteById(PROFILE_ID);
         verify(traineeDao).findByUsername(trainee.getUser().getUsername());
-        verify(traineeDao).findById(PROFILE_ID);
+        verify(traineeDao, atLeastOnce()).findById(PROFILE_ID);
         verify(traineeDao, atLeastOnce()).findAll();
     }
 
@@ -175,19 +183,27 @@ class TraineeServiceTest {
     }
 
     @Test
-    void deleteByUsernameSuccessfully() {
+    void deleteByUsernameSuccessfullyNotifiesDeletedTrainings() {
+        Trainee trainee = traineeWithId(PROFILE_ID, FIRST_NAME, LAST_NAME);
+        Trainer trainer = new Trainer(PROFILE_ID, ASSIGNED_TRAINER_FIRST_NAME, ASSIGNED_TRAINER_LAST_NAME,
+                ASSIGNED_TRAINER_USERNAME, ASSIGNED_TRAINER_PASSWORD, true, YOGA_TYPE);
+        Training training = new Training(PROFILE_ID, trainee, trainer, "Morning Yoga", YOGA_TYPE, DATE_OF_BIRTH, 60);
+        when(trainingDao.findTraineeTrainings(USERNAME, null)).thenReturn(List.of(training));
         when(traineeDao.deleteByUsername(USERNAME)).thenReturn(true);
 
         traineeService.deleteByUsername(USERNAME);
 
         verify(traineeDao).deleteByUsername(USERNAME);
+        verify(workloadNotifier).notifyTrainingsDeleted(List.of(training));
     }
 
     @Test
     void deleteByUsernameThrowsWhenNotFound() {
+        when(trainingDao.findTraineeTrainings(UNKNOWN_USERNAME, null)).thenReturn(List.of());
         when(traineeDao.deleteByUsername(UNKNOWN_USERNAME)).thenReturn(false);
 
         assertThrows(IllegalArgumentException.class, () -> traineeService.deleteByUsername(UNKNOWN_USERNAME));
+        verify(workloadNotifier, never()).notifyTrainingsDeleted(any());
     }
 
     @Test

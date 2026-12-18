@@ -116,6 +116,21 @@ public class TrainingDaoImpl implements TrainingDao {
     }
 
     @Override
+    public boolean deleteById(Long id) {
+        if (id == null) {
+            return false;
+        }
+        TrainingEntity trainingEntity = sessionFactory.getCurrentSession().find(TrainingEntity.class, id);
+
+        if (trainingEntity == null) {
+            return false;
+        }
+        sessionFactory.getCurrentSession().remove(trainingEntity);
+
+        return true;
+    }
+
+    @Override
     public Optional<Training> findById(Long id) {
         if (id == null) {
             return Optional.empty();

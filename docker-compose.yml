@@ -38,6 +38,11 @@ services:
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env or environment}
       DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env or environment}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env or environment}
+      EUREKA_CLIENT_ENABLED: ${EUREKA_CLIENT_ENABLED:-true}
+      EUREKA_URI: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      WORKLOAD_SERVICE_NAME: ${WORKLOAD_SERVICE_NAME:-trainer-workload-service}
+      WORKLOAD_SERVICE_ENDPOINT: ${WORKLOAD_SERVICE_ENDPOINT:-/api/workloads}
+      JWT_SECRET: ${JWT_SECRET:-Y2hhbmdlLXRoaXMtc2VjcmV0LWtleS1mb3ItcHJvZHVjdGlvbi1hdC1sZWFzdC0zMi1ieXRlcw==}
       JAVA_OPTS: ${JAVA_OPTS:-}
     ports:
       - "${APP_EXTERNAL_PORT:-8080}:${SERVER_PORT:-8080}"

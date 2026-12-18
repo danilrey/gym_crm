@@ -27,11 +27,13 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -98,6 +100,20 @@ class TrainingDaoTest {
         assertEquals(TRAINING_NAME, entity.getName());
         assertEquals(FROM_DATE, entity.getDate());
         assertEquals(TRAINING_DURATION, entity.getDuration());
+    }
+
+    @Test
+    void deletesTrainingByIdWhenPresentAndSkipsWhenMissing() {
+        TrainingEntity entity = storedTraining();
+        when(sessionFactory.getCurrentSession()).thenReturn(session);
+        when(session.find(TrainingEntity.class, TRAINING_ID)).thenReturn(entity);
+        when(session.find(TrainingEntity.class, MISSING_TRAINING_ID)).thenReturn(null);
+
+        assertTrue(dao.deleteById(TRAINING_ID));
+        assertFalse(dao.deleteById(MISSING_TRAINING_ID));
+        assertFalse(dao.deleteById(null));
+        verify(session).remove(entity);
+        verify(session, never()).remove(null);
     }
 
     @Test

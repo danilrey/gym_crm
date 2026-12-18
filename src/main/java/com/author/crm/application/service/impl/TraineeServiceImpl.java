@@ -2,13 +2,16 @@ package com.author.crm.application.service.impl;
 
 import com.author.crm.domain.dao.TraineeDao;
 import com.author.crm.domain.dao.TrainerDao;
+import com.author.crm.domain.dao.TrainingDao;
 import com.author.crm.domain.exception.ResourceNotFoundException;
 import com.author.crm.domain.model.Trainee;
 import com.author.crm.domain.model.Trainer;
+import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.User;
 import com.author.crm.application.security.PasswordHasher;
 import com.author.crm.application.service.TraineeService;
 import com.author.crm.application.util.CredentialGenerator;
+import com.author.crm.application.workload.TrainerWorkloadNotifier;
 import com.author.crm.domain.validation.ValidationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,17 +34,23 @@ public class TraineeServiceImpl implements TraineeService {
 
     private final TraineeDao dao;
     private final TrainerDao trainerDao;
+    private final TrainingDao trainingDao;
     private final UsernameGenerator usernameGenerator;
     private final PasswordHasher passwordHasher;
+    private final TrainerWorkloadNotifier workloadNotifier;
 
     public TraineeServiceImpl(TraineeDao dao,
                               TrainerDao trainerDao,
+                              TrainingDao trainingDao,
                               UsernameGenerator usernameGenerator,
-                              PasswordHasher passwordHasher) {
+                              PasswordHasher passwordHasher,
+                              TrainerWorkloadNotifier workloadNotifier) {
         this.dao = dao;
         this.trainerDao = trainerDao;
+        this.trainingDao = trainingDao;
         this.usernameGenerator = usernameGenerator;
         this.passwordHasher = passwordHasher;
+        this.workloadNotifier = workloadNotifier;
     }
 
     @Override
@@ -87,8 +96,13 @@ public class TraineeServiceImpl implements TraineeService {
     @Override
     @Transactional
     public void delete(Long id) {
+        List<Training> traineeTrainings = dao.findById(id)
+                .map(trainee -> trainingDao.findTraineeTrainings(trainee.getUser().getUsername(), null))
+                .orElse(List.of());
+
         if (dao.deleteById(id)) {
             LOG.info("Deleted trainee profile: {}", id);
+            workloadNotifier.notifyTrainingsDeleted(traineeTrainings);
         } else {
             LOG.warn("Cannot delete missing trainee profile: {}", id);
 
@@ -99,8 +113,13 @@ public class TraineeServiceImpl implements TraineeService {
     @Override
     @Transactional
     public void deleteByUsername(String username) {
+        List<Training> traineeTrainings = username != null
+                ? trainingDao.findTraineeTrainings(username, null)
+                : List.of();
+
         if (dao.deleteByUsername(username)) {
             LOG.info("Deleted trainee profile by username: {}", username);
+            workloadNotifier.notifyTrainingsDeleted(traineeTrainings);
         } else {
             LOG.warn("Cannot delete missing trainee profile by username: {}", username);
 

@@ -2,6 +2,7 @@ package com.author.crm.presentation.controller;
 
 import com.author.crm.application.facade.Facade;
 import com.author.crm.domain.exception.AccessDeniedException;
+import com.author.crm.domain.exception.ResourceNotFoundException;
 import com.author.crm.domain.model.Training;
 import com.author.crm.domain.model.TrainingType;
 import com.author.crm.presentation.advice.RestExceptionHandler;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -139,6 +141,50 @@ class TrainingControllerTest {
         assertEquals(TYPE_ID, first.path(FIELD_TRAINING_TYPE_ID).asLong());
         assertEquals(TYPE_NAME, first.path(FIELD_TRAINING_TYPE).asString());
         verify(facade).getTrainingTypes();
+    }
+
+    @Test
+    void deleteRemovesTrainingForAuthenticatedTrainer() throws Exception {
+        mockMvc.perform(delete(TRAININGS_PATH + "/42")
+                        .principal(principal(TRAINER_USERNAME)))
+                .andExpect(status().isOk());
+
+        verify(facade).deleteTraining(TRAINER_USERNAME, 42L);
+    }
+
+    @Test
+    void deleteRejectsNonPositiveTrainingId() throws Exception {
+        mockMvc.perform(delete(TRAININGS_PATH + "/0")
+                        .principal(principal(TRAINER_USERNAME)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(facade);
+    }
+
+    @Test
+    void deleteReturnsNotFoundWhenTrainingDoesNotExist() throws Exception {
+        doThrow(new ResourceNotFoundException("Training not found: 99"))
+                .when(facade).deleteTraining(TRAINER_USERNAME, 99L);
+
+        MvcResult result = mockMvc.perform(delete(TRAININGS_PATH + "/99")
+                        .principal(principal(TRAINER_USERNAME)))
+                .andExpect(status().isNotFound())
+                .andReturn();
+
+        assertEquals("Training not found: 99", json(result).path(FIELD_DETAIL).asString());
+    }
+
+    @Test
+    void deleteReturnsForbiddenWhenTrainerDoesNotOwnTraining() throws Exception {
+        doThrow(new AccessDeniedException(TRAINER_ROLE_REQUIRED_MESSAGE))
+                .when(facade).deleteTraining(TRAINEE_USERNAME, 42L);
+
+        MvcResult result = mockMvc.perform(delete(TRAININGS_PATH + "/42")
+                        .principal(principal(TRAINEE_USERNAME)))
+                .andExpect(status().isForbidden())
+                .andReturn();
+
+        assertEquals(TRAINER_ROLE_REQUIRED_MESSAGE, json(result).path(FIELD_DETAIL).asString());
     }
 
     private static JsonNode json(MvcResult result) throws Exception {

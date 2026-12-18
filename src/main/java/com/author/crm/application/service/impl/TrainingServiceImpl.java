@@ -13,6 +13,7 @@ import com.author.crm.application.service.TraineeService;
 import com.author.crm.application.service.TrainerService;
 import com.author.crm.application.service.TrainingService;
 import com.author.crm.application.service.TrainingTypeService;
+import com.author.crm.application.workload.TrainerWorkloadNotifier;
 import com.author.crm.domain.model.User;
 import com.author.crm.domain.validation.ValidationUtils;
 import org.slf4j.Logger;
@@ -33,15 +34,18 @@ public class TrainingServiceImpl implements TrainingService {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingTypeService trainingTypeService;
+    private final TrainerWorkloadNotifier workloadNotifier;
 
     public TrainingServiceImpl(TrainingDao dao,
                                TraineeService traineeService,
                                TrainerService trainerService,
-                               TrainingTypeService trainingTypeService) {
+                               TrainingTypeService trainingTypeService,
+                               TrainerWorkloadNotifier workloadNotifier) {
         this.dao = dao;
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingTypeService = trainingTypeService;
+        this.workloadNotifier = workloadNotifier;
     }
 
     @Override
@@ -60,6 +64,24 @@ public class TrainingServiceImpl implements TrainingService {
         Trainee trainee = traineeService.selectByUsername(training.getTrainee().getUser().getUsername());
 
         return create(training, trainee, trainer);
+    }
+
+    @Override
+    @Transactional
+    public void deleteForTrainer(String username, Long trainingId) {
+        Training training = select(trainingId);
+        String trainerUsername = training.getTrainer().getUser().getUsername();
+
+        if (!username.equals(trainerUsername)) {
+            LOG.warn("Trainer {} attempted to delete training {} belonging to trainer {}",
+                    username, trainingId, trainerUsername);
+
+            throw new AccessDeniedException(TRAINING_TRAINER_MISMATCH_MESSAGE);
+        }
+
+        dao.deleteById(trainingId);
+        LOG.info("Deleted training profile: {}", trainingId);
+        workloadNotifier.notifyTrainingDeleted(training);
     }
 
     @Override
@@ -109,6 +131,9 @@ public class TrainingServiceImpl implements TrainingService {
         traineeService.addTrainerIfMissing(trainee, trainer);
         LOG.info("Creating training profile: {}", training.getName());
 
-        return dao.create(training);
+        Training created = dao.create(training);
+        workloadNotifier.notifyTrainingAdded(created);
+
+        return created;
     }
 }
